@@ -1,0 +1,26 @@
+# Nutri Treino
+
+App Android pessoal que junta nutricionista e personal trainer.
+
+## Alimentação (família toda)
+- Ementa semanal de almoços e jantares portugueses (peixe e carne alternados, leguminosas a meio da semana), com botão ↻ para trocar pratos
+- Doses calculadas para cada pessoa da família pela idade; as tuas porções ajustam-se ao treino de cada dia
+- Pequeno-almoço e lanches pré/pós-treino só para ti
+- Metas diárias de calorias, proteína, hidratos e gordura: mais altas em dias de ginásio e futebol, mais baixas em dias de descanso ou quando marcas "Não fiz"
+- Lista de compras semanal por secção do supermercado, com partilha (WhatsApp, etc.)
+- Exclusões: peixe, marisco, porco, carne, lactose, glúten, ovo, frutos secos
+
+## Treino
+- 4 dias de ginásio de 40 min em rotação Superior A → Inferior A → Superior B → Inferior B
+- 1 dia de futebol (1 h) configurável; sábado e domingo de descanso
+- Registo de kg e repetições por série, sugestão de progressão e temporizador de descanso com vibração
+- Se falhares um treino, o próximo dia de ginásio retoma onde ficaste
+
+## Instalar
+Cada envio para `main` compila um APK novo (GitHub Actions).
+1. No telemóvel, abre o repositório → **Releases** → descarrega o `NutriTreino-v1.0.X.apk` mais recente
+2. Abre o ficheiro e permite "instalar de fontes desconhecidas"
+3. As versões seguintes instalam por cima sem perder os dados
+
+## Nota
+Valores nutricionais aproximados para adultos saudáveis. Não substitui um nutricionista nem um personal trainer.

@@ -1,0 +1,8 @@
+<resources>
+    <color name="ic_background">#15803D</color>
+    <style name="Theme.NutriTreino" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@android:color/white</item>
+        <item name="android:statusBarColor">#15803D</item>
+        <item name="android:navigationBarColor">#FFFFFF</item>
+    </style>
+</resources>

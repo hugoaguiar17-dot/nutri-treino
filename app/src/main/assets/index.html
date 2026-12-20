@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nutri Treino</title>
+<style>
+  :root {
+    --bg: #f4f6f3; --card: #ffffff; --ink: #18201a; --muted: #66706a; --line: #e2e7e1;
+    --acc: #15803d; --acc-soft: #dcf2e3; --warn: #b45309; --warn-soft: #fdf0dc; --bad: #b91c1c; --bad-soft: #fde4e4;
+    --blue: #1d4ed8; --blue-soft: #e1e9fd;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { position: sticky; top: 0; z-index: 5; background: var(--acc); color: #fff; padding: 14px 16px 12px; }
+  header h1 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: .2px; }
+  header .sub { font-size: 13px; opacity: .85; }
+  main { padding: 12px 12px 96px; max-width: 640px; margin: 0 auto; }
+  nav.tabs { position: fixed; bottom: 0; left: 0; right: 0; display: flex; background: var(--card); border-top: 1px solid var(--line); z-index: 6; padding-bottom: env(safe-area-inset-bottom); }
+  nav.tabs button { flex: 1; border: 0; background: none; padding: 9px 0 10px; font: inherit; font-size: 12px; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  nav.tabs button .i { font-size: 21px; line-height: 1; }
+  nav.tabs button.on { color: var(--acc); font-weight: 600; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+  .card h2 { margin: 0 0 8px; font-size: 16px; }
+  .card h3 { margin: 12px 0 6px; font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .between { justify-content: space-between; }
+  .wrap { flex-wrap: wrap; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .small { font-size: 13px; }
+  .pill { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: 12px; font-weight: 600; background: var(--acc-soft); color: var(--acc); }
+  .pill.warn { background: var(--warn-soft); color: var(--warn); }
+  .pill.bad { background: var(--bad-soft); color: var(--bad); }
+  .pill.blue { background: var(--blue-soft); color: var(--blue); }
+  .pill.grey { background: #eceeec; color: var(--muted); }
+  .btn { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 10px; padding: 9px 13px; font: inherit; font-weight: 600; }
+  .btn.pri { background: var(--acc); color: #fff; border-color: var(--acc); }
+  .btn.ok.on { background: var(--acc); color: #fff; border-color: var(--acc); }
+  .btn.no.on { background: var(--bad); color: #fff; border-color: var(--bad); }
+  .btn.sm { padding: 5px 9px; font-size: 13px; }
+  .btn.full { width: 100%; }
+  .icon { border: 0; background: none; font-size: 18px; padding: 4px 8px; color: var(--muted); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .stat { background: var(--bg); border-radius: 10px; padding: 8px 10px; }
+  .stat b { display: block; font-size: 18px; }
+  .stat span { font-size: 12px; color: var(--muted); }
+  .bar { height: 6px; background: var(--line); border-radius: 9px; overflow: hidden; margin-top: 5px; }
+  .bar i { display: block; height: 100%; background: var(--acc); }
+  .meal { border-top: 1px solid var(--line); padding: 10px 0; }
+  .meal:first-of-type { border-top: 0; }
+  .meal .slot { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .4px; }
+  .meal .name { font-weight: 600; }
+  .meal details { margin-top: 6px; }
+  .meal summary { color: var(--acc); font-size: 13px; font-weight: 600; }
+  ul.ing { margin: 6px 0; padding-left: 18px; font-size: 14px; }
+  .trainmark { padding: 8px 10px; border-radius: 10px; background: var(--bg); font-size: 13px; color: var(--muted); text-align: center; }
+  label.f { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+  input, select { width: 100%; font: inherit; padding: 9px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); }
+  input[type=checkbox] { width: auto; }
+  .chk { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+  .chk:last-child { border-bottom: 0; }
+  .chk.done span { text-decoration: line-through; color: var(--muted); }
+  .chk .q { margin-left: auto; font-weight: 600; white-space: nowrap; }
+  .seg { display: flex; background: var(--line); border-radius: 10px; padding: 3px; margin-bottom: 12px; }
+  .seg button { flex: 1; border: 0; background: none; padding: 7px; border-radius: 8px; font: inherit; font-weight: 600; color: var(--muted); }
+  .seg button.on { background: var(--card); color: var(--ink); }
+  .day { border-top: 1px solid var(--line); padding: 10px 0; }
+  .day:first-child { border-top: 0; padding-top: 0; }
+  .day.today .dname { color: var(--acc); }
+  .dname { font-weight: 700; }
+  .ex { border-top: 1px solid var(--line); padding: 12px 0; }
+  .ex:first-of-type { border-top: 0; }
+  .sets { display: grid; grid-template-columns: 34px 1fr 1fr 34px; gap: 6px; align-items: center; margin-top: 8px; }
+  .sets input { padding: 7px 8px; text-align: center; }
+  .sets .h { font-size: 11px; color: var(--muted); text-align: center; }
+  .sets .n { font-size: 13px; color: var(--muted); text-align: center; }
+  .sets .d { text-align: center; font-size: 18px; color: var(--line); }
+  .sets .d.on { color: var(--acc); }
+  .timer { position: fixed; left: 12px; right: 12px; bottom: 74px; background: var(--ink); color: #fff; border-radius: 14px; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; z-index: 7; font-weight: 600; }
+  .timer b { font-size: 22px; font-variant-numeric: tabular-nums; }
+  .cups { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .cups button { width: 34px; height: 40px; border: 2px solid var(--blue); border-radius: 0 0 9px 9px; background: #fff; padding: 0; }
+  .cups button.on { background: var(--blue); }
+  .member { display: grid; grid-template-columns: 1fr 64px 64px 34px; gap: 6px; align-items: center; margin-bottom: 6px; }
+  .member input, .member select { padding: 7px 6px; }
+  textarea { width: 100%; min-height: 90px; font: 12px monospace; border: 1px solid var(--line); border-radius: 10px; padding: 8px; }
+  .note { background: var(--warn-soft); color: #6b3d06; border-radius: 10px; padding: 9px 11px; font-size: 13px; margin-top: 8px; }
+  .note.green { background: var(--acc-soft); color: #14532d; }
+  svg.chart { width: 100%; height: 150px; display: block; }
+  .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: 84px; background: var(--ink); color: #fff; padding: 9px 16px; border-radius: 99px; font-size: 14px; z-index: 9; }
+</style>
+</head>
+<body>
+<header><h1 id="ttl">Nutri Treino</h1><div class="sub" id="sub"></div></header>
+<main id="main"></main>
+<nav class="tabs" id="tabs">
+  <button data-tab="hoje"><span class="i">☀️</span>Hoje</button>
+  <button data-tab="refeicoes"><span class="i">🍽️</span>Refeições</button>
+  <button data-tab="treino"><span class="i">🏋️</span>Treino</button>
+  <button data-tab="perfil"><span class="i">👤</span>Perfil</button>
+</nav>
+<div id="overlay"></div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
