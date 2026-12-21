@@ -121,34 +121,53 @@ const LANCHES = {
   ],
 };
 
-// Treinos de ginásio (40 min) em rotação: Superior A → Inferior A → Superior B → Inferior B.
+// Treinos de ginásio (40 min) em rotação A → B → C → D.
+// Cada treino: aquecimento (3 min) → circuito funcional (≈9 min) → máquinas (≈18 min) → cardio para queimar gordura (≈10 min).
+// Fotos: free-exercise-db (domínio público). bloco: func | maq | cardio
 const TREINOS = [
-  { id: 'SA', n: 'Superior A', foco: 'Peito, costas, ombros, braços', ex: [
-    { n: 'Supino com barra', s: 3, r: [6, 8], d: 90, big: true, dica: 'Omoplatas juntas, barra desce até ao peito com controlo.' },
-    { n: 'Remada com haltere (1 braço)', s: 3, r: [8, 10], d: 75, dica: 'Costas direitas, puxa o cotovelo em direção à anca.' },
-    { n: 'Press de ombros com halteres', s: 3, r: [8, 10], d: 75, dica: 'Sentado, sem arquear a lombar.' },
-    { n: 'Puxada à frente na polia', s: 3, r: [10, 12], d: 60, dica: 'Puxa até ao queixo, peito para cima.' },
-    { n: 'Bíceps + tríceps na polia (superset)', s: 2, r: [12, 15], d: 45, dica: 'Faz um a seguir ao outro, descansa no fim.' },
+  { id: 'A', n: 'A · Peito, ombros e tríceps', foco: 'Empurrar + HIIT na bicicleta', ex: [
+    { b: 'func', n: 'Flexões', img: 'Pushups', s: 3, r: [40, 40], d: 20, como: ['Mãos um pouco mais abertas que os ombros, corpo em linha reta.', 'Desce até o peito quase tocar no chão e empurra.', 'Se custar, apoia os joelhos.'] },
+    { b: 'func', n: 'Mountain climbers', img: 'Mountain_Climbers', s: 3, r: [40, 40], d: 20, como: ['Posição de flexão, braços esticados.', 'Leva um joelho ao peito e troca de perna depressa.', 'Anca baixa, sem subir o rabo.'] },
+    { b: 'func', n: 'Saltos em estrela', img: 'Star_Jump', s: 3, r: [40, 40], d: 60, como: ['Agacha ligeiramente e salta abrindo braços e pernas.', 'Aterra suave, com os joelhos fletidos.', 'Ritmo constante durante os 40 s.'] },
+    { b: 'maq', n: 'Máquina de peito (chest press)', img: 'Leverage_Chest_Press', s: 3, r: [10, 12], d: 60, big: true, como: ['Ajusta o banco para as pegas ficarem à altura do meio do peito.', 'Empurra sem trancar os cotovelos no fim.', 'Volta devagar (2 s) até sentires o peito a esticar.'] },
+    { b: 'maq', n: 'Máquina de ombros (shoulder press)', img: 'Machine_Shoulder_Military_Press', s: 3, r: [10, 12], d: 60, como: ['Costas bem apoiadas, pegas à altura dos ombros.', 'Empurra para cima sem arquear a lombar.', 'Desce controlado até à altura do queixo.'] },
+    { b: 'maq', n: 'Peck deck (aberturas)', img: 'Butterfly', s: 3, r: [12, 15], d: 45, como: ['Cotovelos ligeiramente fletidos e fixos.', 'Junta os braços à frente do peito e aperta 1 s.', 'Abre devagar sem passar a linha dos ombros.'] },
+    { b: 'maq', n: 'Tríceps na polia com corda', img: 'Triceps_Pushdown_-_Rope_Attachment', s: 3, r: [12, 15], d: 45, como: ['Cotovelos colados ao corpo.', 'Empurra a corda para baixo e abre-a no fim.', 'Sobe só até o antebraço ficar paralelo ao chão.'] },
+    { b: 'cardio', n: 'Bicicleta: HIIT', img: 'Bicycling_Stationary', s: 1, r: [10, 10], d: 30, plano: '2 min leve → 6 × (30 s a fundo + 60 s leve) → 1 min a abrandar', como: ['Banco à altura da anca, joelho quase esticado em baixo.', 'Nos 30 s rápidos: resistência média-alta e pedalar o mais rápido que conseguires.', 'Nos 60 s leves: recupera o fôlego.'] },
   ]},
-  { id: 'IA', n: 'Inferior A', foco: 'Quadríceps, glúteos, posterior, core', ex: [
-    { n: 'Agachamento com barra', s: 3, r: [6, 8], d: 120, big: true, dica: 'Desce até as coxas ficarem paralelas, joelhos na linha dos pés.' },
-    { n: 'Peso morto romeno', s: 3, r: [8, 10], d: 90, big: true, dica: 'Anca para trás, barra junto às pernas, costas neutras.' },
-    { n: 'Prensa de pernas', s: 3, r: [10, 12], d: 75, dica: 'Não tires a lombar do banco.' },
-    { n: 'Gémeos em pé', s: 3, r: [12, 15], d: 45, dica: 'Pausa de 1 s em cima.' },
-    { n: 'Prancha', s: 3, r: [30, 45], d: 45, seg: true, dica: 'Segundos. Corpo em linha reta, glúteos contraídos.' },
+  { id: 'B', n: 'B · Pernas e glúteos', foco: 'Pernas + elíptica a ritmo constante', ex: [
+    { b: 'func', n: 'Agachamento goblet (kettlebell)', img: 'Goblet_Squat', s: 3, r: [40, 40], d: 20, kg: true, como: ['Segura a kettlebell junto ao peito.', 'Desce com o peito para cima até as coxas ficarem paralelas.', 'Joelhos na direção dos pés.'] },
+    { b: 'func', n: 'Afundos a andar', img: 'Bodyweight_Walking_Lunge', s: 3, r: [40, 40], d: 20, como: ['Passo largo para a frente e desce até o joelho de trás quase tocar no chão.', 'Empurra com o calcanhar da frente e avança com a outra perna.', 'Tronco direito.'] },
+    { b: 'func', n: 'Prancha', img: 'Plank', s: 3, r: [40, 40], d: 60, como: ['Antebraços no chão, cotovelos debaixo dos ombros.', 'Corpo em linha reta da cabeça aos pés.', 'Aperta abdominais e glúteos, respira normalmente.'] },
+    { b: 'maq', n: 'Prensa de pernas (leg press)', img: 'Leg_Press', s: 3, r: [10, 12], d: 75, big: true, como: ['Pés à largura dos ombros, a meio da plataforma.', 'Desce até os joelhos fazerem 90°, sem tirar a lombar do banco.', 'Empurra sem trancar os joelhos.'] },
+    { b: 'maq', n: 'Curl femoral sentado', img: 'Seated_Leg_Curl', s: 3, r: [10, 12], d: 60, como: ['Rolo acima dos calcanhares, joelhos alinhados com o eixo da máquina.', 'Puxa para baixo e para trás, aperta 1 s.', 'Volta devagar. Ajuda a prevenir lesões no futebol.'] },
+    { b: 'maq', n: 'Extensão de pernas', img: 'Leg_Extensions', s: 3, r: [12, 15], d: 45, como: ['Rolo em cima dos tornozelos.', 'Estica as pernas e aperta 1 s em cima.', 'Desce controlado, sem deixar o peso bater.'] },
+    { b: 'maq', n: 'Gémeos em pé (máquina)', img: 'Standing_Calf_Raises', s: 3, r: [15, 15], d: 45, como: ['Pontas dos pés na plataforma, calcanhares de fora.', 'Sobe o máximo possível, pausa 1 s.', 'Desce até sentir esticar.'] },
+    { b: 'cardio', n: 'Elíptica: ritmo constante', img: 'Elliptical_Trainer', s: 1, r: [10, 10], d: 30, plano: '10 min a ritmo moderado (consegues falar, mas não cantar)', como: ['Postura direita, sem te apoiares demasiado nas pegas.', 'Mantém a mesma intensidade os 10 minutos.', 'Usa os braços para gastar mais.'] },
   ]},
-  { id: 'SB', n: 'Superior B', foco: 'Peito superior, costas, ombros', ex: [
-    { n: 'Supino inclinado com halteres', s: 3, r: [8, 10], d: 90, dica: 'Banco a 30°, desce os halteres até ao peito.' },
-    { n: 'Remada sentada na polia', s: 3, r: [10, 12], d: 75, dica: 'Tronco quieto, puxa até ao umbigo.' },
-    { n: 'Elevações laterais', s: 3, r: [12, 15], d: 45, dica: 'Peso leve, sobe até à altura dos ombros.' },
-    { n: 'Puxada pega fechada / elevações', s: 3, r: [6, 10], d: 75, dica: 'Se fizeres elevações, regista 0 kg.' },
-    { n: 'Face pull na polia', s: 2, r: [15, 20], d: 45, dica: 'Bom para os ombros, puxa a corda até à cara.' },
+  { id: 'C', n: 'C · Costas e bíceps', foco: 'Puxar + intervalos no remo', ex: [
+    { b: 'func', n: 'Swing com kettlebell', img: 'One-Arm_Kettlebell_Swings', s: 3, r: [40, 40], d: 20, kg: true, como: ['Podes usar as duas mãos. Pés à largura dos ombros.', 'Leva a kettlebell entre as pernas com a anca para trás (não é agachamento).', 'Empurra a anca à frente com força e deixa a kettlebell subir até ao peito.'] },
+    { b: 'func', n: 'Agachamento com salto', img: 'Freehand_Jump_Squat', s: 3, r: [40, 40], d: 20, como: ['Agacha até meio e salta explosivo.', 'Aterra suave e encadeia logo o próximo.', 'Se os joelhos se queixarem, faz agachamento normal rápido.'] },
+    { b: 'func', n: 'Dead bug', img: 'Dead_Bug', s: 3, r: [40, 40], d: 60, como: ['Deitado, braços para cima e joelhos a 90°.', 'Estica o braço e a perna opostos devagar, sem tirar a lombar do chão.', 'Volta e troca de lado.'] },
+    { b: 'maq', n: 'Puxada à frente (pega larga)', img: 'Wide-Grip_Lat_Pulldown', s: 3, r: [10, 12], d: 60, big: true, como: ['Pega mais larga que os ombros, coxas presas no apoio.', 'Puxa a barra até ao queixo com o peito para cima.', 'Sobe devagar até esticar os braços.'] },
+    { b: 'maq', n: 'Remada sentada na polia', img: 'Seated_Cable_Rows', s: 3, r: [10, 12], d: 60, como: ['Costas direitas, joelhos ligeiramente fletidos.', 'Puxa a pega até ao umbigo e junta as omoplatas.', 'Não balances o tronco.'] },
+    { b: 'maq', n: 'Peck deck invertido (deltoide posterior)', img: 'Reverse_Machine_Flyes', s: 3, r: [12, 15], d: 45, como: ['Sentado de frente para a máquina, peito no apoio.', 'Abre os braços para trás com os cotovelos quase esticados.', 'Bom para a postura e os ombros.'] },
+    { b: 'maq', n: 'Máquina de bíceps', img: 'Machine_Bicep_Curl', s: 3, r: [12, 15], d: 45, como: ['Braços apoiados, cotovelos alinhados com o eixo.', 'Sobe a contrair o bíceps.', 'Desce devagar até quase esticar.'] },
+    { b: 'cardio', n: 'Remo: intervalos', img: 'Rowing_Stationary', s: 1, r: [10, 10], d: 60, plano: '5 × (1 min forte + 1 min leve)', como: ['Ordem: pernas → tronco → braços. No regresso ao contrário.', 'A força vem das pernas, não dos braços.', 'Costas direitas durante todo o movimento.'] },
   ]},
-  { id: 'IB', n: 'Inferior B', foco: 'Glúteos, posterior, estabilidade', ex: [
-    { n: 'Hip thrust', s: 3, r: [8, 10], d: 90, big: true, dica: 'Costas no banco, sobe a anca e aperta os glúteos.' },
-    { n: 'Afundos com halteres', s: 3, r: [10, 10], d: 75, dica: '10 por perna, passo largo.' },
-    { n: 'Curl femoral', s: 3, r: [10, 12], d: 60, dica: 'Bom para prevenir lesões no futebol.' },
-    { n: 'Extensão de pernas', s: 2, r: [12, 15], d: 45, dica: 'Controla a descida.' },
-    { n: 'Pallof press / abdominais na polia', s: 3, r: [10, 12], d: 45, dica: 'Core firme, sem rodar o tronco.' },
+  { id: 'D', n: 'D · Corpo inteiro e core', foco: 'Corpo todo + caminhada inclinada', ex: [
+    { b: 'func', n: 'Step-up com elevação do joelho', img: 'Step-up_with_Knee_Raise', s: 3, r: [40, 40], d: 20, como: ['Sobe a um banco ou caixa com uma perna.', 'Lá em cima, leva o outro joelho ao peito.', 'Desce controlado; troca de perna a meio dos 40 s.'] },
+    { b: 'func', n: 'Prancha lateral', img: 'Side_Bridge', s: 3, r: [40, 40], d: 20, como: ['Apoiado no antebraço, corpo de lado em linha reta.', 'Anca levantada, sem deixar cair.', '20 s de cada lado.'] },
+    { b: 'func', n: 'Ponte de glúteos', img: 'Butt_Lift_Bridge', s: 3, r: [40, 40], d: 60, como: ['Deitado, joelhos fletidos e pés no chão.', 'Sobe a anca a apertar os glúteos, pausa 1 s.', 'Desce sem pousar totalmente.'] },
+    { b: 'maq', n: 'Máquina de peito inclinado', img: 'Leverage_Incline_Chest_Press', s: 3, r: [10, 12], d: 60, big: true, como: ['Pegas à altura da parte de cima do peito.', 'Empurra para cima e para a frente.', 'Volta devagar.'] },
+    { b: 'maq', n: 'Máquina de remada', img: 'Leverage_Iso_Row', s: 3, r: [10, 12], d: 60, como: ['Peito encostado ao apoio.', 'Puxa os cotovelos para trás e junta as omoplatas.', 'Estica os braços devagar.'] },
+    { b: 'maq', n: 'Pallof press na polia', img: 'Pallof_Press', s: 3, r: [12, 12], d: 45, como: ['De lado para a polia, pega junto ao peito.', 'Estica os braços à frente sem deixar o tronco rodar.', '12 de cada lado.'] },
+    { b: 'maq', n: 'Máquina de abdominais', img: 'Ab_Crunch_Machine', s: 3, r: [12, 15], d: 45, como: ['Enrola o tronco com os abdominais, não com os braços.', 'Expira ao fechar.', 'Volta devagar.'] },
+    { b: 'cardio', n: 'Passadeira: caminhada inclinada', img: 'Walking_Treadmill', s: 1, r: [10, 10], d: 30, plano: '10–12 min a 5–6 km/h com 8–12 % de inclinação, sem te agarrares', como: ['Passo firme, tronco direito.', 'Não te agarres às pegas (gastas muito menos).', 'Ótimo para queimar gordura sem cansar as pernas para o futebol.'] },
   ]},
 ];
+const BLOCOS = {
+  func: { t: '1 · Circuito funcional', info: 'Faz os 3 exercícios seguidos: 40 s de trabalho e 20 s de pausa. No fim de cada volta descansa 1 min. Faz 3 voltas.' },
+  maq: { t: '2 · Máquinas', info: '3 séries por máquina. Escolhe um peso que te deixe 1–2 repetições "na reserva".' },
+  cardio: { t: '3 · Cardio para queimar gordura', info: 'Fecha o treino aqui: é aqui que gastas mais calorias.' },
+};

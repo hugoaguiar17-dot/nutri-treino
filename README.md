@@ -11,7 +11,9 @@ App Android pessoal que junta nutricionista e personal trainer.
 - Exclusões: peixe, marisco, porco, carne, lactose, glúten, ovo, frutos secos
 
 ## Treino
-- 4 dias de ginásio de 40 min em rotação Superior A → Inferior A → Superior B → Inferior B
+- 4 dias de ginásio de 40 min em rotação A (peito/ombros/tríceps) → B (pernas) → C (costas/bíceps) → D (corpo inteiro e core)
+- Cada treino: circuito funcional → máquinas → cardio para queimar gordura
+- Fotos de início e fim de cada exercício e passos para o fazer corretamente (fotos: free-exercise-db, domínio público)
 - 1 dia de futebol (1 h) configurável; sábado e domingo de descanso
 - Registo de kg e repetições por série, sugestão de progressão e temporizador de descanso com vibração
 - Se falhares um treino, o próximo dia de ginásio retoma onde ficaste
