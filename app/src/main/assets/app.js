@@ -222,8 +222,68 @@ function marcar(data, estado) {
   save();
 }
 function ultimoLog(tid) { const l = S.logs[tid]; return l && l.length ? l[l.length - 1] : null; }
+
+// ---------- Trocas de exercícios ----------
+function trocaDe(tid, ei) {
+  const th = S.trocaHoje && S.trocaHoje.data === hoje() && S.trocaHoje.m[tid] && S.trocaHoje.m[tid][ei];
+  if (th) return { img: th, modo: 'hoje' };
+  const ts = S.trocas && S.trocas[tid] && S.trocas[tid][ei];
+  if (ts) return { img: ts, modo: 'sempre' };
+  return null;
+}
+function exAtivo(t, ei) {
+  const base = t.ex[ei], tr = trocaDe(t.id, ei);
+  const alt = tr && (ALT[base.img] || []).find(a => a.img === tr.img);
+  if (!alt) return base;
+  return Object.assign({}, base, { img: alt.img, n: alt.n, como: alt.como, plano: alt.plano || base.plano, kg: alt.kg !== undefined ? alt.kg : base.kg, big: false, trocado: tr.modo, orig: base });
+}
+// Último registo deste exercício (na mesma posição e com o mesmo exercício)
+function ultimoLogEx(t, ei) {
+  const l = S.logs[t.id] || [], img = exAtivo(t, ei).img;
+  for (let i = l.length - 1; i >= 0; i--) {
+    const x = l[i], xi = x.imgs ? x.imgs[ei] : t.ex[ei].img;
+    if (xi === img && x.sets[ei] && x.sets[ei].length) return x;
+  }
+  return null;
+}
+function definirTroca(tid, ei, img, modo) {
+  if (modo === 'hoje') {
+    if (!S.trocaHoje || S.trocaHoje.data !== hoje()) S.trocaHoje = { data: hoje(), m: {} };
+    (S.trocaHoje.m[tid] = S.trocaHoje.m[tid] || {})[ei] = img;
+  } else {
+    S.trocas = S.trocas || {};
+    (S.trocas[tid] = S.trocas[tid] || {})[ei] = img;
+    if (S.trocaHoje && S.trocaHoje.m[tid]) delete S.trocaHoje.m[tid][ei];
+  }
+  if (S.rascunho && S.rascunho.id === tid && S.rascunho.sets[ei]) S.rascunho.sets[ei] = [];
+  save();
+}
+function reporTroca(tid, ei) {
+  if (S.trocaHoje && S.trocaHoje.m[tid]) delete S.trocaHoje.m[tid][ei];
+  if (S.trocas && S.trocas[tid]) delete S.trocas[tid][ei];
+  if (S.rascunho && S.rascunho.id === tid && S.rascunho.sets[ei]) S.rascunho.sets[ei] = [];
+  save();
+}
+function abrirTrocas(ei) {
+  const t = sessaoTreino(), base = t.ex[ei], atual = exAtivo(t, ei), alts = ALT[base.img] || [];
+  const opc = [{ img: base.img, n: base.n, por: 'O exercício do plano', orig: true }].concat(alts);
+  let h = `<div class="sheet" data-act="fechar"><div class="sheetc"><div class="row between"><h2 style="margin:0">Trocar exercício</h2><button class="icon" data-act="fechar">✕</button></div>
+    <p class="muted">Máquina ocupada ou não gostas deste? Escolhe uma alternativa para os mesmos músculos. <b>Só hoje</b> serve para uma máquina ocupada; <b>Sempre</b> muda o plano.</p>`;
+  opc.forEach((a, i) => {
+    const isAtual = a.img === atual.img;
+    h += `<div class="alt ${isAtual ? 'on' : ''}"><img src="img/${a.img}_1.jpg" alt=""><div style="flex:1">
+      <div class="name">${esc(a.n)}</div>
+      <div class="muted">${i === 1 ? '<span class="pill">⭐ Recomendado</span> ' : ''}${esc(a.por)}</div>
+      ${isAtual ? '<div class="muted"><b>Em uso</b></div>' : a.orig ? `<button class="btn sm" style="margin-top:6px" data-act="altreset" data-e="${ei}">Voltar a este</button>`
+        : `<div class="row" style="margin-top:6px"><button class="btn sm" data-act="altsel" data-e="${ei}" data-img="${a.img}" data-m="hoje">Só hoje</button><button class="btn sm pri" data-act="altsel" data-e="${ei}" data-img="${a.img}" data-m="sempre">Sempre</button></div>`}
+    </div></div>`;
+  });
+  h += `</div></div>`;
+  const w = document.createElement('div'); w.id = 'sheetwrap'; w.innerHTML = h; document.body.appendChild(w);
+}
+function fecharTrocas() { const w = $('#sheetwrap'); if (w) w.remove(); }
 function sugestao(tid, ei) {
-  const t = TREINOS.find(x => x.id === tid), ex = t.ex[ei], last = ultimoLog(tid);
+  const t = TREINOS.find(x => x.id === tid), ex = exAtivo(t, ei), last = ultimoLogEx(t, ei);
   if (!last || !last.sets[ei] || !last.sets[ei].length) {
     if (ex.b === 'func') return { txt: 'Conta as repetições que fazes em cada 40 s.', cls: 'grey' };
     if (ex.b === 'cardio') return { txt: 'Regista o nível/velocidade e os minutos.', cls: 'grey' };
@@ -415,7 +475,8 @@ function vTreino() {
     <div class="note green">Aquecimento (3 min): passadeira ou bicicleta leve, rodar braços e anca. Depois: funcional → máquinas → cardio.</div>`;
   const last = ultimoLog(t.id);
   let bloco = '';
-  t.ex.forEach((ex, ei) => {
+  t.ex.forEach((ex0, ei) => {
+    const ex = exAtivo(t, ei), lastE = ultimoLogEx(t, ei);
     if (ex.b !== bloco) {
       if (bloco) h += `</div>`;
       bloco = ex.b;
@@ -426,17 +487,19 @@ function vTreino() {
     const desc = ex.b === 'cardio' ? esc(ex.plano)
       : ex.b === 'func' ? `${ex.s} voltas × 40 s`
       : `${ex.s} séries × ${ex.r[0] === ex.r[1] ? ex.r[0] : ex.r[0] + '–' + ex.r[1]} repetições · descanso ${ex.d} s`;
-    const tbtn = ex.b === 'cardio' ? '' : `<button class="btn sm" data-act="timer" data-v="${ex.d}">⏱ ${ex.d}s</button>`;
-    h += `<div class="ex"><div class="row between"><b>${esc(ex.n)}</b>${tbtn}</div>
+    const tbtn = (ALT[ex0.img] ? `<button class="btn sm" data-act="trocarex" data-e="${ei}">⇄ Trocar</button>` : '')
+      + (ex.b === 'cardio' ? '' : `<button class="btn sm" data-act="timer" data-v="${ex.d}">⏱ ${ex.d}s</button>`);
+    h += `<div class="ex"><div class="row between" style="align-items:flex-start"><b>${esc(ex.n)}</b><span class="row" style="gap:4px">${tbtn}</span></div>
+      ${ex.trocado ? `<div><span class="pill ${ex.trocado === 'hoje' ? 'warn' : 'blue'}">${ex.trocado === 'hoje' ? 'Trocado só hoje' : 'Trocado no plano'}</span> <span class="muted">em vez de ${esc(ex.orig.n)}</span></div>` : ''}
       <div class="muted">${desc}</div>
       <div class="fotos"><figure data-act="zoom" data-v="${ex.img}_0"><img loading="lazy" src="img/${ex.img}_0.jpg" alt=""><figcaption>Início</figcaption></figure>
         <figure data-act="zoom" data-v="${ex.img}_1"><img loading="lazy" src="img/${ex.img}_1.jpg" alt=""><figcaption>Fim</figcaption></figure></div>
       <details class="como"><summary>Como fazer corretamente</summary><ol>${ex.como.map(c => `<li>${esc(c)}</li>`).join('')}</ol></details>
-      <div style="margin-top:6px"><span class="pill ${sg.cls}">${esc(sg.txt)}</span></div>
+      <div style="margin-top:6px"><span class="pill wrap ${sg.cls}">${esc(sg.txt)}</span></div>
       <div class="sets"><span class="h">${ex.b === 'func' ? 'Volta' : ex.b === 'cardio' ? '' : 'Série'}</span><span class="h">${col[0]}</span><span class="h">${col[1]}</span><span></span>`;
     for (let si = 0; si < ex.s; si++) {
       const v = rasc && rasc.sets[ei] && rasc.sets[ei][si] || {};
-      const pv = last && last.sets[ei] && last.sets[ei][si] || {};
+      const pv = lastE && lastE.sets[ei] && lastE.sets[ei][si] || {};
       const ok = v.reps !== undefined && v.reps !== '';
       const ph1 = pv.kg !== undefined && pv.kg !== '' ? esc(pv.kg) : col[0] || '—';
       const ph2 = pv.reps !== undefined && pv.reps !== '' ? esc(pv.reps) : ex.b === 'maq' ? ex.r[1] : ex.b === 'cardio' ? ex.r[0] : '';
@@ -570,6 +633,10 @@ document.addEventListener('click', e => {
       const txt = '🛒 Lista de compras – semana de ' + bonito(v) + '\n' + L.map(g => '\n' + g.s.toUpperCase() + '\n' + g.itens.filter(i => !chk[i.k]).map(i => '• ' + i.n + ' – ' + i.q).join('\n')).join('\n');
       partilhar(txt); return;
     }
+    case 'trocarex': abrirTrocas(+b.dataset.e); return;
+    case 'fechar': if (e.target === b || b.tagName === 'BUTTON') fecharTrocas(); return;
+    case 'altsel': definirTroca(sessaoTreino().id, +b.dataset.e, b.dataset.img, b.dataset.m); fecharTrocas(); toast(b.dataset.m === 'hoje' ? 'Trocado só para hoje' : 'Trocado no plano'); break;
+    case 'altreset': reporTroca(sessaoTreino().id, +b.dataset.e); fecharTrocas(); toast('Exercício original reposto'); break;
     case 'zoom': {
       const z = document.createElement('div'); z.className = 'zoom'; z.innerHTML = `<img src="img/${v}.jpg" alt="">`;
       z.addEventListener('click', ev => { ev.stopPropagation(); z.remove(); }); document.body.appendChild(z); return;
@@ -580,7 +647,7 @@ document.addEventListener('click', e => {
       const t = sessaoTreino(), r = S.rascunho && S.rascunho.id === t.id ? S.rascunho : null;
       if (!r || !r.sets.some(x => x && x.some(s => s && s.reps !== undefined && s.reps !== ''))) { toast('Regista pelo menos uma série'); return; }
       const data = hoje();
-      (S.logs[t.id] = S.logs[t.id] || []).push({ data, sets: t.ex.map((_, i) => (r.sets[i] || []).map(s => s || {})) });
+      (S.logs[t.id] = S.logs[t.id] || []).push({ data, imgs: t.ex.map((_, i) => exAtivo(t, i).img), sets: t.ex.map((_, i) => (r.sets[i] || []).map(s => s || {})) });
       const d = S.dias[data] = S.dias[data] || {};
       if (d.estado === 'feito' && d.treinoId) { /* já marcado: corrige o tipo */ d.treinoId = t.id; }
       else { d.estado = 'feito'; d.treinoId = t.id; S.rot++; if (tipoPlaneado(data) === 'descanso') d.extra = 'ginasio'; }
@@ -631,7 +698,7 @@ document.addEventListener('input', e => {
   // ao escrever as reps, preenche o kg com o da série anterior ou da última vez
   if (el.dataset.f === 'reps' && (cell.kg === undefined || cell.kg === '')) {
     const prev = row[si - 1] && row[si - 1].kg;
-    const last = ultimoLog(t.id), lk = last && last.sets[ei] && last.sets[ei][si] && last.sets[ei][si].kg;
+    const last = ultimoLogEx(t, ei), lk = last && last.sets[ei] && last.sets[ei][si] && last.sets[ei][si].kg;
     const kg = prev || lk;
     if (kg) { cell.kg = kg; const k = el.previousElementSibling; if (k) k.value = kg; }
   }

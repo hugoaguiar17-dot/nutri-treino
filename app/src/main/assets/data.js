@@ -171,3 +171,144 @@ const BLOCOS = {
   maq: { t: '2 · Máquinas', info: '3 séries por máquina. Escolhe um peso que te deixe 1–2 repetições "na reserva".' },
   cardio: { t: '3 · Cardio para queimar gordura', info: 'Fecha o treino aqui: é aqui que gastas mais calorias.' },
 };
+// Alternativas por exercício (chave = foto do original). A primeira é a recomendada (a mais parecida).
+const ALT = {
+  Pushups: [
+    { img: 'Incline_Push-Up', n: 'Flexões inclinadas (mãos no banco)', por: 'Mesmo movimento, mais fácil', como: ['Mãos num banco ou barra, corpo em linha reta.', 'Desce o peito até ao banco e empurra.', 'Quanto mais baixo o apoio, mais difícil.'] },
+    { img: 'Push-Up_Wide', n: 'Flexões com mãos afastadas', por: 'Mais peito, mais exigente', como: ['Mãos bem mais abertas que os ombros.', 'Desce controlado até perto do chão.', 'Corpo firme, sem deixar a anca cair.'] },
+  ],
+  Mountain_Climbers: [
+    { img: 'Air_Bike', n: 'Abdominal bicicleta', por: 'Core e ritmo, sem apoio nos pulsos', como: ['Deitado, mãos atrás da cabeça, pernas no ar.', 'Leva o cotovelo ao joelho oposto, alternando.', 'Lombar sempre encostada ao chão.'] },
+    { img: 'Star_Jump', n: 'Saltos em estrela', por: 'Mais cardio', como: ['Agacha ligeiramente e salta abrindo braços e pernas.', 'Aterra suave.', 'Ritmo constante.'] },
+  ],
+  Star_Jump: [
+    { img: 'Rope_Jumping', n: 'Saltar à corda', por: 'Cardio equivalente', como: ['Saltos baixos na ponta dos pés.', 'Roda a corda com os pulsos, não com os braços.', 'Se falhares, continua logo.'] },
+    { img: 'Freehand_Jump_Squat', n: 'Agachamento com salto', por: 'Mais pernas, mais intenso', como: ['Agacha até meio e salta explosivo.', 'Aterra suave e encadeia.', 'Joelhos na direção dos pés.'] },
+  ],
+  Leverage_Chest_Press: [
+    { img: 'Machine_Bench_Press', n: 'Supino na máquina (deitado)', por: 'Outra máquina, mesmo músculo', como: ['Pegas à altura do meio do peito.', 'Empurra sem trancar os cotovelos.', 'Volta devagar.'] },
+    { img: 'Dumbbell_Bench_Press', n: 'Supino com halteres', por: 'Se as máquinas estiverem ocupadas', como: ['Deitado no banco, halteres à altura do peito.', 'Empurra para cima e junta-os no topo.', 'Desce controlado (2 s).'] },
+    { img: 'Cable_Chest_Press', n: 'Press de peito na polia (em pé)', por: 'Polia, mais estabilidade', como: ['De costas para a polia, um pé à frente.', 'Empurra as pegas à frente do peito.', 'Volta devagar sem perder a postura.'] },
+  ],
+  Machine_Shoulder_Military_Press: [
+    { img: 'Leverage_Shoulder_Press', n: 'Outra máquina de ombros', por: 'Mesmo movimento', como: ['Costas apoiadas, pegas à altura dos ombros.', 'Empurra para cima sem arquear.', 'Desce controlado.'] },
+    { img: 'Dumbbell_Shoulder_Press', n: 'Press de ombros com halteres', por: 'Sem máquina', como: ['Sentado com encosto, halteres à altura das orelhas.', 'Empurra para cima até quase esticar.', 'Desce devagar.'] },
+    { img: 'Seated_Cable_Shoulder_Press', n: 'Press de ombros na polia', por: 'Polia', como: ['Sentado entre as polias.', 'Empurra as pegas para cima.', 'Desce até à altura do queixo.'] },
+  ],
+  Butterfly: [
+    { img: 'Flat_Bench_Cable_Flyes', n: 'Aberturas na polia (deitado)', por: 'Mesmo movimento, na polia', como: ['Deitado num banco entre as polias.', 'Cotovelos ligeiramente fletidos, junta as mãos por cima do peito.', 'Abre devagar.'] },
+    { img: 'Dumbbell_Flyes', n: 'Aberturas com halteres', por: 'Sem máquina', como: ['Deitado, halteres por cima do peito.', 'Abre os braços em arco até à linha do peito.', 'Fecha a apertar o peito.'] },
+  ],
+  'Triceps_Pushdown_-_Rope_Attachment': [
+    { img: 'Triceps_Pushdown', n: 'Tríceps na polia com barra', por: 'Mesma polia, outro acessório', como: ['Cotovelos colados ao corpo.', 'Empurra a barra até esticar.', 'Sobe controlado.'] },
+    { img: 'Machine_Triceps_Extension', n: 'Máquina de tríceps', por: 'Se a polia estiver ocupada', como: ['Braços apoiados, cotovelos alinhados com o eixo.', 'Estica os braços.', 'Volta devagar.'] },
+    { img: 'Dip_Machine', n: 'Máquina de dips (fundos)', por: 'Mais carga', como: ['Tronco direito, cotovelos para trás.', 'Empurra as pegas para baixo.', 'Sobe devagar.'] },
+  ],
+  Bicycling_Stationary: [
+    { img: 'Recumbent_Bike', n: 'Bicicleta reclinada: HIIT', por: 'Mesmo plano, mais confortável', plano: '2 min leve → 6 × (30 s a fundo + 60 s leve) → 1 min a abrandar', como: ['Banco ajustado para o joelho quase esticar.', 'Costas apoiadas.', 'Nos 30 s, resistência alta.'] },
+    { img: 'Running_Treadmill', n: 'Passadeira: intervalos', por: 'Sem bicicleta livre', plano: '2 min a andar → 6 × (30 s a correr + 60 s a andar) → 1 min a andar', como: ['Começa devagar.', 'Nos 30 s corre a um ritmo forte.', 'Não te agarres às pegas.'] },
+  ],
+  Goblet_Squat: [
+    { img: 'Dumbbell_Squat', n: 'Agachamento com halteres', por: 'Sem kettlebell', kg: true, como: ['Um haltere em cada mão, ao lado do corpo.', 'Desce com o peito para cima.', 'Empurra com os calcanhares.'] },
+    { img: 'Bodyweight_Squat', n: 'Agachamento sem peso', por: 'Mais rápido, sem material', como: ['Braços à frente.', 'Desce até as coxas ficarem paralelas.', 'Ritmo rápido mas controlado.'] },
+  ],
+  Bodyweight_Walking_Lunge: [
+    { img: 'Split_Squats', n: 'Afundos no sítio', por: 'Pouco espaço', como: ['Um pé à frente e outro atrás, fixos.', 'Desce o joelho de trás até perto do chão.', 'Troca de perna a meio dos 40 s.'] },
+    { img: 'Dumbbell_Lunges', n: 'Afundos com halteres', por: 'Mais difícil', kg: true, como: ['Halteres ao lado do corpo.', 'Passo à frente e desce.', 'Volta e troca de perna.'] },
+  ],
+  Plank: [
+    { img: 'Dead_Bug', n: 'Dead bug', por: 'Core sem apoiar os cotovelos', como: ['Deitado, braços para cima, joelhos a 90°.', 'Estica braço e perna opostos devagar.', 'Lombar no chão.'] },
+    { img: 'Side_Bridge', n: 'Prancha lateral', por: 'Trabalha os oblíquos', como: ['Apoiado no antebraço, de lado.', 'Anca levantada.', '20 s de cada lado.'] },
+  ],
+  Leg_Press: [
+    { img: 'Hack_Squat', n: 'Hack squat (máquina)', por: 'Outra máquina, mesmos músculos', como: ['Costas e ombros apoiados.', 'Desce até 90° nos joelhos.', 'Empurra com os pés inteiros.'] },
+    { img: 'Smith_Machine_Squat', n: 'Agachamento na Smith', por: 'Se as máquinas estiverem ocupadas', como: ['Barra nos trapézios, pés ligeiramente à frente.', 'Desce até as coxas ficarem paralelas.', 'Sobe a empurrar o chão.'] },
+    { img: 'Goblet_Squat', n: 'Agachamento goblet pesado', por: 'Só com uma kettlebell ou haltere', como: ['Peso junto ao peito.', 'Desce fundo com o peito para cima.', 'Sobe controlado.'] },
+  ],
+  Seated_Leg_Curl: [
+    { img: 'Lying_Leg_Curls', n: 'Curl femoral deitado', por: 'Outra máquina, mesmo músculo', como: ['Deitado de barriga para baixo, rolo nos calcanhares.', 'Puxa até perto dos glúteos.', 'Desce devagar.'] },
+    { img: 'Standing_Leg_Curl', n: 'Curl femoral em pé', por: 'Uma perna de cada vez', como: ['Rolo atrás do tornozelo.', 'Dobra o joelho sem mexer a anca.', '10–12 de cada perna.'] },
+    { img: 'Stiff-Legged_Dumbbell_Deadlift', n: 'Peso morto com halteres', por: 'Sem máquina', como: ['Halteres à frente das coxas.', 'Anca para trás, costas direitas, joelhos quase esticados.', 'Sobe a apertar os glúteos.'] },
+  ],
+  Leg_Extensions: [
+    { img: 'Single-Leg_Leg_Extension', n: 'Extensão de pernas, uma de cada vez', por: 'Mesma máquina, corrige desequilíbrios', como: ['Uma perna de cada vez.', 'Estica e aperta 1 s.', 'Desce controlado.'] },
+    { img: 'Dumbbell_Step_Ups', n: 'Step-ups com halteres', por: 'Sem máquina', como: ['Sobe a um banco com uma perna.', 'Empurra com o calcanhar de cima.', 'Desce devagar e troca.'] },
+  ],
+  Standing_Calf_Raises: [
+    { img: 'Calf_Press_On_The_Leg_Press_Machine', n: 'Gémeos na prensa', por: 'Usa a leg press', como: ['Só as pontas dos pés na plataforma.', 'Empurra com a ponta dos pés.', 'Volta até sentir esticar.'] },
+    { img: 'Seated_Calf_Raise', n: 'Gémeos sentado', por: 'Outra máquina', como: ['Apoio em cima dos joelhos.', 'Sobe os calcanhares ao máximo.', 'Desce devagar.'] },
+  ],
+  Elliptical_Trainer: [
+    { img: 'Stairmaster', n: 'Escadas (stairmaster)', por: 'Ritmo constante, gasta mais', plano: '10 min a ritmo moderado e constante', como: ['Passos completos, tronco direito.', 'Não te apoies com o peso nas pegas.', 'Ritmo em que ainda consegues falar.'] },
+    { img: 'Walking_Treadmill', n: 'Passadeira: caminhada inclinada', por: 'Baixo impacto', plano: '10 min a 5–6 km/h com 8–10 % de inclinação', como: ['Passo firme.', 'Sem te agarrares.', 'Mesmo ritmo durante todo o tempo.'] },
+    { img: 'Recumbent_Bike', n: 'Bicicleta reclinada', por: 'Mais leve para as pernas', plano: '10 min a ritmo moderado', como: ['Costas apoiadas.', 'Resistência média.', 'Ritmo constante.'] },
+  ],
+  'One-Arm_Kettlebell_Swings': [
+    { img: 'Vertical_Swing', n: 'Swing com haltere', por: 'Sem kettlebell', kg: true, como: ['Segura um haltere com as duas mãos.', 'Anca para trás e depois à frente com força.', 'O haltere sobe até ao peito.'] },
+    { img: 'Kettlebell_Dead_Clean', n: 'Clean com kettlebell', por: 'Mais técnico', kg: true, como: ['Kettlebell no chão entre os pés.', 'Puxa com a anca e apanha-a junto ao ombro.', 'Alterna os braços.'] },
+  ],
+  Freehand_Jump_Squat: [
+    { img: 'Bodyweight_Squat', n: 'Agachamento rápido sem salto', por: 'Sem impacto nos joelhos', como: ['Desce até as coxas ficarem paralelas.', 'Sobe rápido.', 'Ritmo constante.'] },
+    { img: 'Split_Jump', n: 'Afundos com salto', por: 'Mais intenso', como: ['Posição de afundo.', 'Salta e troca de perna no ar.', 'Aterra suave.'] },
+  ],
+  Dead_Bug: [
+    { img: 'Plank', n: 'Prancha', por: 'Core clássico', como: ['Antebraços no chão.', 'Corpo em linha reta.', 'Aperta abdominais e glúteos.'] },
+    { img: 'Reverse_Crunch', n: 'Abdominal invertido', por: 'Abdominal inferior', como: ['Deitado, joelhos fletidos no ar.', 'Leva os joelhos ao peito e levanta a anca.', 'Desce devagar.'] },
+  ],
+  'Wide-Grip_Lat_Pulldown': [
+    { img: 'Close-Grip_Front_Lat_Pulldown', n: 'Puxada com pega fechada', por: 'Mesma máquina, outra pega', como: ['Pega à largura dos ombros.', 'Puxa até ao peito.', 'Sobe devagar.'] },
+    { img: 'Leverage_High_Row', n: 'Máquina de puxada (high row)', por: 'Se a polia estiver ocupada', como: ['Peito no apoio.', 'Puxa as pegas para baixo e para trás.', 'Volta devagar.'] },
+  ],
+  Seated_Cable_Rows: [
+    { img: 'Leverage_Iso_Row', n: 'Máquina de remada', por: 'Mesmo movimento, outra máquina', como: ['Peito no apoio.', 'Puxa os cotovelos para trás.', 'Junta as omoplatas.'] },
+    { img: 'One-Arm_Dumbbell_Row', n: 'Remada com haltere (1 braço)', por: 'Sem máquina', como: ['Joelho e mão no banco.', 'Puxa o haltere até à anca.', 'Desce devagar. 10–12 por braço.'] },
+    { img: 'Seated_One-arm_Cable_Pulley_Rows', n: 'Remada na polia, 1 braço', por: 'Corrige desequilíbrios', como: ['Sentado, uma pega.', 'Puxa até à cintura sem rodar o tronco.', 'Troca de braço.'] },
+  ],
+  Reverse_Machine_Flyes: [
+    { img: 'Face_Pull', n: 'Face pull na polia', por: 'Mesmos músculos, melhor para os ombros', como: ['Corda na polia alta.', 'Puxa até à cara, cotovelos altos.', 'Volta devagar.'] },
+    { img: 'Cable_Rear_Delt_Fly', n: 'Aberturas invertidas na polia', por: 'Polia', como: ['Polias cruzadas à altura dos ombros.', 'Abre os braços para trás.', 'Controla o regresso.'] },
+  ],
+  Machine_Bicep_Curl: [
+    { img: 'Standing_Biceps_Cable_Curl', n: 'Curl de bíceps na polia', por: 'Tensão constante', como: ['Polia baixa, barra curta.', 'Cotovelos colados ao corpo.', 'Sobe e desce devagar.'] },
+    { img: 'Dumbbell_Bicep_Curl', n: 'Curl com halteres', por: 'Sem máquina', como: ['Halteres ao lado do corpo.', 'Sobe rodando as palmas para cima.', 'Sem balançar o tronco.'] },
+    { img: 'Hammer_Curls', n: 'Curl martelo', por: 'Também trabalha o antebraço', como: ['Palmas viradas uma para a outra.', 'Sobe sem mexer os cotovelos.', 'Desce devagar.'] },
+  ],
+  Rowing_Stationary: [
+    { img: 'Bicycling_Stationary', n: 'Bicicleta: intervalos', por: 'Mesmo plano', plano: '5 × (1 min forte + 1 min leve)', como: ['Resistência alta no minuto forte.', 'Leve no minuto de recuperação.', 'Joelho quase esticado em baixo.'] },
+    { img: 'Running_Treadmill', n: 'Passadeira: intervalos', por: 'Mais intenso', plano: '5 × (1 min a correr + 1 min a andar)', como: ['Corre a um ritmo forte no minuto rápido.', 'Anda depressa a recuperar.', 'Sem te agarrares.'] },
+  ],
+  'Step-up_with_Knee_Raise': [
+    { img: 'Dumbbell_Step_Ups', n: 'Step-ups com halteres', por: 'Mais força', kg: true, como: ['Halteres na mão, sobe ao banco.', 'Empurra com o calcanhar.', 'Troca de perna a meio.'] },
+    { img: 'Bodyweight_Walking_Lunge', n: 'Afundos a andar', por: 'Sem banco', como: ['Passo largo à frente.', 'Desce o joelho de trás.', 'Avança com a outra perna.'] },
+  ],
+  Side_Bridge: [
+    { img: 'Plank', n: 'Prancha', por: 'Core clássico', como: ['Antebraços no chão.', 'Corpo em linha reta.', 'Aperta abdominais.'] },
+    { img: 'Dead_Bug', n: 'Dead bug', por: 'Mais fácil para os ombros', como: ['Deitado, braços para cima.', 'Estica braço e perna opostos.', 'Lombar no chão.'] },
+  ],
+  Butt_Lift_Bridge: [
+    { img: 'Single_Leg_Glute_Bridge', n: 'Ponte de glúteos com uma perna', por: 'Mais difícil', como: ['Uma perna esticada no ar.', 'Sobe a anca com a outra.', 'Troca a meio dos 40 s.'] },
+    { img: 'Split_Squats', n: 'Afundos no sítio', por: 'Em pé', como: ['Um pé à frente e outro atrás.', 'Desce o joelho de trás.', 'Troca de perna a meio.'] },
+  ],
+  Leverage_Incline_Chest_Press: [
+    { img: 'Smith_Machine_Incline_Bench_Press', n: 'Supino inclinado na Smith', por: 'Mesmo ângulo', como: ['Banco a 30°, barra à altura da parte de cima do peito.', 'Empurra para cima.', 'Desce controlado.'] },
+    { img: 'Incline_Dumbbell_Press', n: 'Supino inclinado com halteres', por: 'Sem máquina', como: ['Banco a 30°.', 'Empurra os halteres para cima e junta-os.', 'Desce até ao peito.'] },
+  ],
+  Leverage_Iso_Row: [
+    { img: 'Seated_Cable_Rows', n: 'Remada sentada na polia', por: 'Mesmo movimento', como: ['Costas direitas.', 'Puxa até ao umbigo.', 'Junta as omoplatas.'] },
+    { img: 'One-Arm_Dumbbell_Row', n: 'Remada com haltere (1 braço)', por: 'Sem máquina', como: ['Joelho e mão no banco.', 'Puxa até à anca.', 'Troca de braço.'] },
+  ],
+  Pallof_Press: [
+    { img: 'Side_Bridge', n: 'Prancha lateral', por: 'Sem polia, mesmo objetivo', como: ['Apoiado no antebraço, de lado.', 'Anca levantada.', '20–30 s de cada lado.'] },
+    { img: 'Dead_Bug', n: 'Dead bug', por: 'Estabilidade do core', como: ['Deitado, braços para cima.', 'Estica braço e perna opostos.', '12 de cada lado.'] },
+  ],
+  Ab_Crunch_Machine: [
+    { img: 'Cable_Crunch', n: 'Abdominal na polia (ajoelhado)', por: 'Com carga, na polia', como: ['Ajoelhado, corda junto à cabeça.', 'Enrola o tronco para baixo.', 'Volta devagar.'] },
+    { img: 'Reverse_Crunch', n: 'Abdominal invertido', por: 'Sem máquina', como: ['Deitado, joelhos ao peito.', 'Levanta a anca do chão.', 'Desce devagar.'] },
+    { img: 'Crunches', n: 'Abdominais clássicos', por: 'Sem material', como: ['Deitado, joelhos fletidos.', 'Sobe os ombros do chão.', 'Não puxes a cabeça.'] },
+  ],
+  Walking_Treadmill: [
+    { img: 'Stairmaster', n: 'Escadas (stairmaster)', por: 'Gasta ainda mais', plano: '10 min a ritmo moderado', como: ['Passos completos.', 'Sem te apoiares nas pegas.', 'Ritmo constante.'] },
+    { img: 'Step_Mill', n: 'Step mill', por: 'Parecido com escadas', plano: '10 min a ritmo moderado', como: ['Tronco direito.', 'Passos completos.', 'Ritmo constante.'] },
+    { img: 'Elliptical_Trainer', n: 'Elíptica', por: 'Baixo impacto', plano: '10–12 min a ritmo moderado', como: ['Postura direita.', 'Usa os braços.', 'Ritmo constante.'] },
+  ],
+};

@@ -15,6 +15,7 @@ App Android pessoal que junta nutricionista e personal trainer.
 - Cada treino: circuito funcional → máquinas → cardio para queimar gordura
 - Fotos de início e fim de cada exercício e passos para o fazer corretamente (fotos: free-exercise-db, domínio público)
 - 1 dia de futebol (1 h) configurável; sábado e domingo de descanso
+- Botão ⇄ Trocar em cada exercício: alternativas para os mesmos músculos (a recomendada primeiro), só para hoje (máquina ocupada) ou de vez no plano
 - Registo de kg e repetições por série, sugestão de progressão e temporizador de descanso com vibração
 - Se falhares um treino, o próximo dia de ginásio retoma onde ficaste
 
