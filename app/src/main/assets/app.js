@@ -63,7 +63,7 @@ function nutri(ing, f = 1) {
   return r;
 }
 function tagsDe(item) { const t = new Set(); for (const k of Object.keys(item.ing)) (ING[k].t || []).forEach(x => t.add(x)); return t; }
-function permitido(item) { const t = tagsDe(item); return !S.perfil.excl.some(x => t.has(x)); }
+function permitido(item) { if ((S.naoGosto || []).includes(item.id)) return false; const t = tagsDe(item); return !S.perfil.excl.some(x => t.has(x)); }
 function categoria(r) { const t = tagsDe(r); if (t.has('peixe') || t.has('marisco')) return 'peixe'; if (t.has('carne')) return 'carne'; return 'veg'; }
 function lista(arr) { const ok = arr.filter(permitido); return ok.length ? ok : arr; }
 function porId(id) { return RECEITAS.find(r => r.id === id) || PEQ.find(r => r.id === id) || Object.values(LANCHES).flat().find(r => r.id === id); }
@@ -141,19 +141,61 @@ function semana(wk) {
 }
 function planoDia(data) { return semana(segunda(data)).d[idxSemana(data)]; }
 
-function trocar(data, slot) {
-  const wk = segunda(data), sem = semana(wk), dia = sem.d[idxSemana(data)];
-  let pool;
-  if (slot === 'almoco' || slot === 'jantar') {
-    const usados = new Set(sem.d.flatMap(x => [x.almoco, x.jantar]));
-    pool = lista(RECEITAS).filter(x => !usados.has(x.id));
-    if (!pool.length) pool = lista(RECEITAS).filter(x => x.id !== dia[slot]);
-  } else {
-    const base = slot === 'peq' ? PEQ : LANCHES[slot];
-    pool = lista(base).filter(x => x.id !== dia[slot]);
-    if (!pool.length) pool = base;
+const CAT_TXT = { peixe: 'Também de peixe', carne: 'Também de carne', veg: 'Também sem carne nem peixe' };
+const BASICOS = new Set(['azeite', 'alho', 'cebola']);
+function baseDoSlot(slot) { return slot === 'almoco' || slot === 'jantar' ? RECEITAS : slot === 'peq' ? PEQ : LANCHES[slot]; }
+function principais(item) { return Object.entries(item.ing).filter(([k]) => !BASICOS.has(k)).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k]) => ING[k].n.replace(/ \(.*\)/, '').toLowerCase()); }
+
+// Sugestões ordenadas: mesma categoria, ingredientes parecidos, calorias parecidas e ainda não usado na semana
+function sugestoesPrato(data, slot) {
+  const sem = semana(segunda(data)), atual = porId(planoDia(data)[slot]);
+  const main = slot === 'almoco' || slot === 'jantar';
+  const usados = new Set(main ? sem.d.flatMap(x => [x.almoco, x.jantar]) : []);
+  const kA = nutri(atual.ing).k, ingA = new Set(Object.keys(atual.ing).filter(k => !BASICOS.has(k)));
+  const pool = baseDoSlot(slot).filter(x => x.id !== atual.id && permitido(x));
+  return pool.map(x => {
+    let sc = 0;
+    if (main && categoria(x) === categoria(atual)) sc += 3;
+    sc += Object.keys(x.ing).filter(k => ingA.has(k)).length * 0.6;
+    sc -= Math.abs(nutri(x.ing).k - kA) / 150;
+    if (usados.has(x.id)) sc -= 4;
+    return { x, sc, usado: usados.has(x.id) };
+  }).sort((a, b) => b.sc - a.sc).slice(0, 6);
+}
+function abrirPratos(data, slot) {
+  const atual = porId(planoDia(data)[slot]), main = slot === 'almoco' || slot === 'jantar';
+  const sug = sugestoesPrato(data, slot);
+  const nome = { almoco: 'almoço', jantar: 'jantar', peq: 'pequeno-almoço', pre: 'pré-treino', pos: 'pós-treino', lanche: 'lanche' }[slot];
+  let h = `<div class="sheet" data-act="fechar"><div class="sheetc"><div class="row between"><h2 style="margin:0">Trocar ${nome}</h2><button class="icon" data-act="fechar">✕</button></div>
+    <p class="muted">${bonito(data)} · agora: <b>${esc(atual.n)}</b></p>
+    <p class="muted"><b>Só neste dia</b> troca apenas esta refeição. <b>Sempre</b> é para pratos de que não gostam: sai das ementas e é trocado nas semanas já planeadas. A lista de compras atualiza sozinha.</p>`;
+  if (!sug.length) h += `<p class="muted">Não há alternativas com as restrições atuais.</p>`;
+  sug.forEach((o, i) => {
+    const x = o.x, n = nutri(x.ing);
+    const porque = [main && categoria(x) === categoria(atual) ? CAT_TXT[categoria(x)] : '', o.usado ? 'já aparece esta semana' : ''].filter(Boolean).join(' · ');
+    h += `<div class="alt"><div style="flex:1">
+      <div class="name">${esc(x.n)}</div>
+      <div class="muted">${i === 0 ? '<span class="pill">⭐ Recomendado</span> ' : ''}${esc(porque)}</div>
+      <div class="muted">${fmt(n.k)} kcal · ${fmt(n.p)} g proteína por dose · ${esc(principais(x).join(', '))}</div>
+      <div class="row" style="margin-top:6px"><button class="btn sm" data-act="pratosel" data-d="${data}" data-s="${slot}" data-id="${x.id}" data-m="dia">Só neste dia</button>
+        <button class="btn sm pri" data-act="pratosel" data-d="${data}" data-s="${slot}" data-id="${x.id}" data-m="sempre">Sempre (não gosto)</button></div>
+    </div></div>`;
+  });
+  h += `</div></div>`;
+  const w = document.createElement('div'); w.id = 'sheetwrap'; w.innerHTML = h; document.body.appendChild(w);
+}
+function aplicarPrato(data, slot, id, modo) {
+  const wk = segunda(data), dia = semana(wk).d[idxSemana(data)], antigo = dia[slot];
+  dia[slot] = id;
+  if (modo === 'sempre') {
+    S.naoGosto = S.naoGosto || [];
+    if (!S.naoGosto.includes(antigo)) S.naoGosto.push(antigo);
+    const desde = segunda(hoje());
+    for (const [w, sem] of Object.entries(S.semanas)) {
+      if (w < desde) continue;
+      for (const d of sem.d) for (const k of Object.keys(d)) if (d[k] === antigo) d[k] = id;
+    }
   }
-  dia[slot] = pool[Math.floor(Math.random() * pool.length)].id;
   save();
 }
 
@@ -364,7 +406,7 @@ function itemHtml(o, data) {
     return `<li>${esc(i.n)}: ${q}</li>`;
   }).join('');
   return `<div class="meal"><div class="row between"><span class="slot">${o.label}</span>
-    <button class="icon" title="Trocar" data-act="trocar" data-d="${data}" data-s="${o.slot}">↻</button></div>
+    <button class="btn sm" data-act="trocar" data-d="${data}" data-s="${o.slot}">⇄ Trocar</button></div>
     <div class="name">${esc(o.item.n)}</div>${quem}
     <details><summary>Ingredientes${o.item.prep ? ' e preparação' : ''} (a tua dose)</summary><ul class="ing">${ings}</ul>${o.item.prep ? `<div class="small">${esc(o.item.prep)}</div>` : ''}</details></div>`;
 }
@@ -438,11 +480,11 @@ function vRefeicoes() {
     for (let i = 0; i < 7; i++) {
       const data = addDias(wk, i), pl = sem.d[i], tp = tipoPlaneado(data);
       h += `<div class="day ${data === hoje() ? 'today' : ''}"><div class="row between"><span class="dname">${DIAS_NOME[parse(data).getDay()]}</span><span class="muted">${TIPO_ICO[tp]} ${TIPO_TXT[tp]}</span></div>
-        <div class="row between"><span class="small"><span class="muted">Almoço:</span> ${esc(porId(pl.almoco).n)}</span><button class="icon" data-act="trocar" data-d="${data}" data-s="almoco">↻</button></div>
-        <div class="row between"><span class="small"><span class="muted">Jantar:</span> ${esc(porId(pl.jantar).n)}</span><button class="icon" data-act="trocar" data-d="${data}" data-s="jantar">↻</button></div></div>`;
+        <div class="row between"><span class="small"><span class="muted">Almoço:</span> ${esc(porId(pl.almoco).n)}</span><button class="btn sm" data-act="trocar" data-d="${data}" data-s="almoco">⇄</button></div>
+        <div class="row between"><span class="small"><span class="muted">Jantar:</span> ${esc(porId(pl.jantar).n)}</span><button class="btn sm" data-act="trocar" data-d="${data}" data-s="jantar">⇄</button></div></div>`;
     }
     h += `</div><button class="btn full" data-act="novasemana" data-v="${wk}">🎲 Gerar outra ementa para esta semana</button>
-      <p class="muted">Peixe e carne alternam, com pratos de leguminosas a meio. Toca em ↻ para trocar um prato. As tuas porções ajustam-se ao treino de cada dia; a família come doses normais.</p>`;
+      <p class="muted">Peixe e carne alternam, com pratos de leguminosas a meio. Toca em ⇄ para ver pratos alternativos. As tuas porções ajustam-se ao treino de cada dia; a família come doses normais.</p>`;
   } else {
     const L = compras(wk), chk = S.compras[wk] || {};
     const pessoas = S.familia.length + 1;
@@ -568,6 +610,9 @@ function vPerfil() {
   h += `<div class="card"><h2>Não comemos…</h2><p class="muted">O que escolheres aqui sai das ementas (alergias, intolerâncias ou só não gostarem).</p>
     ${EX.map(([k, n]) => `<label class="chk"><input type="checkbox" data-act="excl" data-k="${k}" ${p.excl.includes(k) ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div>`;
 
+  const ng = (S.naoGosto || []).map(porId).filter(Boolean);
+  h += `<div class="card"><h2>👎 Pratos que não querem</h2>${ng.length ? ng.map(x => `<div class="row between" style="padding:6px 0;border-bottom:1px solid var(--line)"><span class="small">${esc(x.n)}</span><button class="btn sm" data-act="gostar" data-v="${x.id}">Repor</button></div>`).join('')
+    : '<p class="muted">Ainda nenhum. Quando trocares um prato com "Sempre (não gosto)", aparece aqui e podes repô-lo.</p>'}</div>`;
   h += `<div class="card"><h2>⚖️ Evolução do peso</h2><div class="row"><input inputmode="decimal" id="novopeso" placeholder="Peso de hoje (kg)"><button class="btn pri" data-act="peso">Registar</button></div>${grafPeso()}</div>`;
 
   h += `<div class="card"><h2>Cópia de segurança</h2><p class="muted">Copia este texto para guardar os teus dados, ou cola uma cópia antiga e toca em Restaurar.</p>
@@ -623,7 +668,10 @@ document.addEventListener('click', e => {
     case 'tab': UI.tab = v; window.scrollTo(0, 0); break;
     case 'dia': UI.dia = addDias(UI.dia, +v); break;
     case 'marcar': marcar(b.dataset.d, v); break;
-    case 'trocar': trocar(b.dataset.d, b.dataset.s); toast('Trocado'); break;
+    case 'trocar': abrirPratos(b.dataset.d, b.dataset.s); return;
+    case 'pratosel': aplicarPrato(b.dataset.d, b.dataset.s, b.dataset.id, b.dataset.m); fecharTrocas();
+      toast(b.dataset.m === 'sempre' ? 'Trocado em todas as semanas · lista atualizada' : 'Trocado · lista de compras atualizada'); break;
+    case 'gostar': S.naoGosto = (S.naoGosto || []).filter(x => x !== v); save(); toast('Volta a aparecer nas próximas ementas'); break;
     case 'agua': { const d = S.dias[b.dataset.d] = S.dias[b.dataset.d] || {}; d.agua = d.agua === +v ? +v - 1 : +v; save(); break; }
     case 'refsub': UI.refSub = v; break;
     case 'sem': UI.semanaOff = clamp(UI.semanaOff + +v, -4, 4); break;

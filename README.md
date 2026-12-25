@@ -3,7 +3,7 @@
 App Android pessoal que junta nutricionista e personal trainer.
 
 ## Alimentação (família toda)
-- Ementa semanal de almoços e jantares portugueses (peixe e carne alternados, leguminosas a meio da semana), com botão ↻ para trocar pratos
+- Ementa semanal de almoços e jantares portugueses (peixe e carne alternados, leguminosas a meio da semana), com botão ⇄ que sugere pratos alternativos (o recomendado primeiro): só nesse dia ou para sempre (pratos de que não gostam, repostos no Perfil); a lista de compras atualiza sozinha
 - Doses calculadas para cada pessoa da família pela idade; as tuas porções ajustam-se ao treino de cada dia
 - Pequeno-almoço e lanches pré/pós-treino só para ti
 - Metas diárias de calorias, proteína, hidratos e gordura: mais altas em dias de ginásio e futebol, mais baixas em dias de descanso ou quando marcas "Não fiz"
