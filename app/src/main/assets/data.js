@@ -65,6 +65,7 @@ const ING = {
   croissant:    { n: 'Croissants', k: 406, p: 8, c: 46, f: 21, s: 'Padaria', t: ['gluten'], u: 60, un: 'un.' },
   pastel:       { n: 'Bolos / pastéis', k: 400, p: 6, c: 48, f: 20, s: 'Padaria', t: ['gluten'], u: 75, un: 'un.' },
   bolacha:      { n: 'Bolachas Maria', k: 440, p: 7, c: 75, f: 13, s: 'Mercearia', t: ['gluten'] },
+  compota:      { n: 'Compota sem açúcares adicionados', k: 130, p: 0.5, c: 30, f: 0.2, s: 'Mercearia' },
   mel:          { n: 'Mel', k: 304, p: 0.3, c: 82, f: 0, s: 'Mercearia' },
 };
 
@@ -338,6 +339,7 @@ const PEQ_ITENS = [
   { id: 'pao_queijo', n: 'Pão com queijo', ing: { pao: 60, queijo: 25 } },
   { id: 'tosta', n: 'Tosta mista', ing: { pao: 70, fiambre: 30, queijo: 25, manteiga: 5 } },
   { id: 'torradas', n: 'Torradas com manteiga (2 fatias)', ing: { pao: 70, manteiga: 12 } },
+  { id: 'torrada_compota', n: 'Torrada com compota (sem açúcares adicionados)', ing: { pao: 50, compota: 20 } },
   { id: 'pao_int', n: 'Pão integral simples', ing: { pao_int: 60 } },
   { id: 'cereais', n: 'Taça de cereais com leite', ing: { cereais: 40, leite: 200 } },
   { id: 'aveia', n: 'Papas de aveia com leite', ing: { aveia: 50, leite: 200 } },
