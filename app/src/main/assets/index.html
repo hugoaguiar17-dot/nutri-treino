@@ -105,6 +105,12 @@
   .alt.on .name { color: var(--acc); }
   .pill.wrap { white-space: normal; }
   .btn.sm { white-space: nowrap; }
+  .steps { display: flex; gap: 6px; margin: 4px 0 12px; } .steps i { flex: 1; height: 5px; border-radius: 9px; background: var(--line); } .steps i.on { background: var(--acc); }
+  .opt { display: block; width: 100%; text-align: left; border: 2px solid var(--line); background: var(--card); border-radius: 12px; padding: 10px 12px; margin-top: 8px; font: inherit; color: var(--ink); }
+  .opt.on { border-color: var(--acc); background: var(--acc-soft); }
+  .pq { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .pq .q { width: 18px; text-align: center; } .pq.on .small { font-weight: 700; color: var(--acc); }
+  .pqtot { position: sticky; top: 0; background: var(--acc-soft); color: #14532d; padding: 8px 10px; border-radius: 10px; margin: 8px 0; font-size: 14px; z-index: 2; }
   .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: 84px; background: var(--ink); color: #fff; padding: 9px 16px; border-radius: 99px; font-size: 14px; z-index: 9; }
 </style>
 </head>

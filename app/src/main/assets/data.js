@@ -56,6 +56,15 @@ const ING = {
   frutos_verm:  { n: 'Frutos vermelhos (congelados)', k: 50, p: 1, c: 11, f: 0.3, s: 'Congelados' },
   manteiga_amend:{ n: 'Manteiga de amendoim', k: 590, p: 25, c: 20, f: 50, s: 'Mercearia', t: ['frutos_secos'] },
   frutos_secos: { n: 'Nozes / amêndoas', k: 600, p: 18, c: 15, f: 52, s: 'Mercearia', t: ['frutos_secos'] },
+  acucar:       { n: 'Açúcar', k: 400, p: 0, c: 100, f: 0, s: 'Mercearia' },
+  manteiga:     { n: 'Manteiga', k: 740, p: 0.6, c: 0.1, f: 82, s: 'Laticínios e ovos', t: ['lactose'] },
+  queijo:       { n: 'Queijo flamengo', k: 330, p: 25, c: 1, f: 25, s: 'Laticínios e ovos', t: ['lactose'] },
+  iog_nat:      { n: 'Iogurtes naturais', k: 62, p: 4, c: 5, f: 3, s: 'Laticínios e ovos', t: ['lactose'], u: 125, un: 'un.' },
+  cereais:      { n: 'Cereais', k: 380, p: 8, c: 80, f: 3, s: 'Mercearia', t: ['gluten'] },
+  sumo:         { n: 'Sumo de laranja', k: 45, p: 0.7, c: 10, f: 0.2, s: 'Frutas e legumes', ml: true },
+  croissant:    { n: 'Croissants', k: 406, p: 8, c: 46, f: 21, s: 'Padaria', t: ['gluten'], u: 60, un: 'un.' },
+  pastel:       { n: 'Bolos / pastéis', k: 400, p: 6, c: 48, f: 20, s: 'Padaria', t: ['gluten'], u: 75, un: 'un.' },
+  bolacha:      { n: 'Bolachas Maria', k: 440, p: 7, c: 75, f: 13, s: 'Mercearia', t: ['gluten'] },
   mel:          { n: 'Mel', k: 304, p: 0.3, c: 82, f: 0, s: 'Mercearia' },
 };
 
@@ -118,6 +127,11 @@ const LANCHES = {
     { id: 'c2', n: 'Maçã com manteiga de amendoim', ing: { maca: 150, manteiga_amend: 15 } },
     { id: 'c3', n: 'Pão integral com queijo fresco', ing: { pao_int: 60, queijo_fresco: 50 } },
     { id: 'c4', n: 'Laranja + ovo cozido', ing: { laranja: 160, ovos: 60 } },
+    { id: 'c5', n: 'Iogurte natural + maçã', ing: { iog_nat: 125, maca: 150 } },
+    { id: 'c6', n: 'Banana + 3 nozes', ing: { banana: 120, frutos_secos: 12 } },
+    { id: 'c7', n: 'Tosta de fiambre de peru', ing: { pao_int: 40, fiambre: 30 } },
+    { id: 'c8', n: 'Skyr com frutos vermelhos', ing: { iogurte: 150, frutos_verm: 80 } },
+    { id: 'c9', n: 'Maçã + queijo fresco', ing: { maca: 150, queijo_fresco: 40 } },
   ],
 };
 
@@ -312,3 +326,28 @@ const ALT = {
     { img: 'Elliptical_Trainer', n: 'Elíptica', por: 'Baixo impacto', plano: '10–12 min a ritmo moderado', como: ['Postura direita.', 'Usa os braços.', 'Ritmo constante.'] },
   ],
 };
+
+// Peças para montares o teu pequeno-almoço habitual (quantidade por unidade).
+const PEQ_ITENS = [
+  { id: 'cafe', n: 'Café (sem açúcar)', ing: {} },
+  { id: 'acucar', n: 'Pacote de açúcar', ing: { acucar: 6 } },
+  { id: 'galao', n: 'Galão / meia de leite', ing: { leite: 200 } },
+  { id: 'leite', n: 'Copo de leite', ing: { leite: 250 } },
+  { id: 'pao_mant', n: 'Pão com manteiga', ing: { pao: 60, manteiga: 8 } },
+  { id: 'pao_fiambre', n: 'Pão com fiambre', ing: { pao: 60, fiambre: 30 } },
+  { id: 'pao_queijo', n: 'Pão com queijo', ing: { pao: 60, queijo: 25 } },
+  { id: 'tosta', n: 'Tosta mista', ing: { pao: 70, fiambre: 30, queijo: 25, manteiga: 5 } },
+  { id: 'torradas', n: 'Torradas com manteiga (2 fatias)', ing: { pao: 70, manteiga: 12 } },
+  { id: 'pao_int', n: 'Pão integral simples', ing: { pao_int: 60 } },
+  { id: 'cereais', n: 'Taça de cereais com leite', ing: { cereais: 40, leite: 200 } },
+  { id: 'aveia', n: 'Papas de aveia com leite', ing: { aveia: 50, leite: 200 } },
+  { id: 'iogurte', n: 'Iogurte natural', ing: { iog_nat: 125 } },
+  { id: 'skyr', n: 'Skyr', ing: { iogurte: 150 } },
+  { id: 'ovos', n: 'Ovos mexidos (2)', ing: { ovos: 120, azeite: 3 } },
+  { id: 'fruta', n: 'Peça de fruta', ing: { maca: 150 } },
+  { id: 'sumo', n: 'Sumo de laranja (copo)', ing: { sumo: 200 } },
+  { id: 'croissant', n: 'Croissant', ing: { croissant: 60 } },
+  { id: 'pastel', n: 'Bolo / pastel', ing: { pastel: 75 } },
+  { id: 'bolachas', n: 'Bolachas Maria (4)', ing: { bolacha: 26 } },
+  { id: 'amendoim', n: 'Colher de manteiga de amendoim', ing: { manteiga_amend: 15 } },
+];

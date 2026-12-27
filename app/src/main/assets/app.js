@@ -25,9 +25,10 @@ try { S = Object.assign(defaultState(), JSON.parse(localStorage.getItem(KEY) || 
 catch (e) { S = defaultState(); }
 if (!S.inicio) { S.inicio = iso(new Date()); }
 S.perfil = Object.assign(defaultState().perfil, S.perfil);
-function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+let NOSAVE = false;
+function save() { if (NOSAVE) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 
-let UI = { tab: 'hoje', dia: hoje(), semanaOff: [0, 6].includes(new Date().getDay()) ? 1 : 0, refSub: 'semana', timer: null };
+let UI = { wiz: null, tab: 'hoje', dia: hoje(), semanaOff: [0, 6].includes(new Date().getDay()) ? 1 : 0, refSub: 'semana', timer: null };
 
 // ---------- Datas ----------
 function iso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
@@ -91,9 +92,11 @@ function metas(tipo) {
   const p = S.perfil, w = +p.peso, h = +p.altura, a = +p.idade;
   const bmr = 10 * w + 6.25 * h - 5 * a + (p.sexo === 'M' ? 5 : -161);
   const treino = { ginasio: w * 5 * 40 / 60, futebol: w * 7, cardio: w * 8 * 0.5, descanso: 0 }[tipo] || 0;
-  const ajuste = { perder: -450, manter: 0, ganhar: 300 }[p.objetivo] || 0;
-  const k = Math.round((bmr * 1.35 + treino + ajuste) / 10) * 10;
-  const prot = Math.round(w * (p.objetivo === 'perder' ? 2.0 : 1.8));
+  const ajuste = p.objetivo === 'perder' ? -Math.round((+p.ritmo || 0.5) * 7700 / 7) : p.objetivo === 'ganhar' ? 300 : 0;
+  const kmin = Math.max(bmr * 1.1, p.sexo === 'M' ? 1500 : 1250); // nunca abaixo disto
+  const k = Math.round(Math.max(kmin, bmr * 1.35 + treino + ajuste) / 10) * 10;
+  // perder: 1,6 g por kg do peso-objetivo (realista e suficiente para manter músculo)
+  const prot = p.objetivo === 'perder' ? Math.round((+p.alvo || w) * 1.6) : Math.round(w * 1.8);
   const gord = Math.round(w * 0.9);
   const hid = Math.max(0, Math.round((k - prot * 4 - gord * 9) / 4));
   const agua = Math.round((w * 35 + (tipo === 'descanso' ? 0 : 750)) / 250) * 250;
@@ -131,7 +134,7 @@ function gerarSemana(wk, salt = '') {
     const catA = i % 2 ? 'peixe' : 'carne';
     let catJ = i % 2 ? 'carne' : 'peixe';
     if (i % 3 === 2) catJ = 'veg';
-    d.push({ almoco: escolhe(catA), jantar: escolhe(catJ), peq: pick(PEQ), pre: pick(LANCHES.pre), pos: pick(LANCHES.pos), lanche: pick(LANCHES.lanche) });
+    d.push({ almoco: escolhe(catA), jantar: escolhe(catJ), peq: pick(PEQ), pre: pick(LANCHES.pre), pos: pick(LANCHES.pos), lanche: pick(LANCHES.lanche) });  // mm/mt escolhidos depois, conforme a meta
   }
   return { d };
 }
@@ -143,7 +146,7 @@ function planoDia(data) { return semana(segunda(data)).d[idxSemana(data)]; }
 
 const CAT_TXT = { peixe: 'Também de peixe', carne: 'Também de carne', veg: 'Também sem carne nem peixe' };
 const BASICOS = new Set(['azeite', 'alho', 'cebola']);
-function baseDoSlot(slot) { return slot === 'almoco' || slot === 'jantar' ? RECEITAS : slot === 'peq' ? PEQ : LANCHES[slot]; }
+function baseDoSlot(slot) { return slot === 'almoco' || slot === 'jantar' ? RECEITAS : slot === 'peq' ? PEQ : slot === 'mm' || slot === 'mt' ? LANCHES.lanche : LANCHES[slot]; }
 function principais(item) { return Object.entries(item.ing).filter(([k]) => !BASICOS.has(k)).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k]) => ING[k].n.replace(/ \(.*\)/, '').toLowerCase()); }
 
 // Sugestões ordenadas: mesma categoria, ingredientes parecidos, calorias parecidas e ainda não usado na semana
@@ -165,7 +168,7 @@ function sugestoesPrato(data, slot) {
 function abrirPratos(data, slot) {
   const atual = porId(planoDia(data)[slot]), main = slot === 'almoco' || slot === 'jantar';
   const sug = sugestoesPrato(data, slot);
-  const nome = { almoco: 'almoço', jantar: 'jantar', peq: 'pequeno-almoço', pre: 'pré-treino', pos: 'pós-treino', lanche: 'lanche' }[slot];
+  const nome = { almoco: 'almoço', jantar: 'jantar', peq: 'pequeno-almoço', pre: 'lanche antes do treino', pos: 'pós-treino', lanche: 'lanche', mm: 'meio da manhã', mt: 'meio da tarde' }[slot];
   let h = `<div class="sheet" data-act="fechar"><div class="sheetc"><div class="row between"><h2 style="margin:0">Trocar ${nome}</h2><button class="icon" data-act="fechar">✕</button></div>
     <p class="muted">${bonito(data)} · agora: <b>${esc(atual.n)}</b></p>
     <p class="muted"><b>Só neste dia</b> troca apenas esta refeição. <b>Sempre</b> é para pratos de que não gostam: sai das ementas e é trocado nas semanas já planeadas. A lista de compras atualiza sozinha.</p>`;
@@ -200,32 +203,108 @@ function aplicarPrato(data, slot, id, modo) {
 }
 
 // Refeições do dia com a tua dose ajustada à meta
+// O teu pequeno-almoço (montado no questionário). null = não tomas; undefined = ainda não definido
+function peqProprio() {
+  const it = S.perfil.peqItens;
+  if (!it) return undefined;
+  const ids = Object.keys(it).filter(k => it[k] > 0);
+  if (!ids.length) return null;
+  const ing = {}, nomes = [];
+  for (const id of ids) {
+    const x = PEQ_ITENS.find(p => p.id === id); if (!x) continue;
+    nomes.push((it[id] > 1 ? it[id] + '× ' : '') + x.n);
+    for (const [k, g] of Object.entries(x.ing)) ing[k] = (ing[k] || 0) + g * it[id];
+  }
+  return { id: 'meu', n: nomes.join(' + '), ing, proprio: true };
+}
+// Lanche a meio da manhã/tarde: escolhe um com calorias perto do orçamento (≈10 % da meta)
+function lancheSugerido(data, slot, pool, alvo) {
+  // perto do orçamento de calorias e, de preferência, com proteína (sacia mais)
+  const l = lista(pool).map(x => { const n = nutri(x.ing); return { x, d: Math.abs(n.k - alvo) - n.p * 4 }; }).sort((a, b) => a.d - b.d).slice(0, 4);
+  const r = rng(data + slot)();
+  return l[Math.floor(r * l.length)].x.id;
+}
 function refeicoesDia(data) {
   const tipo = tipoEfetivo(data), pl = planoDia(data), m = metas(tipo);
-  const tarde = S.perfil.horaTreino !== 'manha';
-  const extras = [];
-  extras.push({ slot: 'peq', label: 'Pequeno-almoço', item: porId(pl.peq) });
-  if (tipo === 'descanso') extras.push({ slot: 'lanche', label: 'Lanche', item: porId(pl.lanche) });
-  else {
-    extras.push({ slot: 'pre', label: tipo === 'futebol' ? 'Antes do futebol' : 'Pré-treino', item: porId(pl.pre) });
-    extras.push({ slot: 'pos', label: tipo === 'futebol' ? 'Depois do futebol' : 'Pós-treino', item: porId(pl.pos) });
+  const tarde = S.perfil.horaTreino !== 'manha' || tipo === 'futebol';
+  const orc = m.k * 0.1;
+  for (const sl of ['mm', 'mt']) if (!pl[sl] || !porId(pl[sl])) { pl[sl] = lancheSugerido(data, sl, LANCHES.lanche, orc); save(); }
+  const pp = peqProprio();
+  const E = {};
+  if (pp !== null) E.peq = { slot: 'peq', label: pp ? 'Pequeno-almoço (o teu)' : 'Pequeno-almoço', item: pp || porId(pl.peq) };
+  if (tipo === 'descanso') {
+    E.mm = { slot: 'mm', label: 'Meio da manhã', item: porId(pl.mm) };
+    E.mt = { slot: 'mt', label: 'Meio da tarde', item: porId(pl.mt) };
+  } else if (tarde) {
+    E.mm = { slot: 'mm', label: 'Meio da manhã', item: porId(pl.mm) };
+    E.pre = { slot: 'pre', label: tipo === 'futebol' ? 'Meio da tarde (antes do futebol)' : 'Meio da tarde (antes do treino)', item: porId(pl.pre) };
+    E.pos = { slot: 'pos', label: tipo === 'futebol' ? 'Depois do futebol' : 'Pós-treino', item: porId(pl.pos) };
+  } else {
+    E.pos = { slot: 'pos', label: 'Meio da manhã (pós-treino)', item: porId(pl.pos) };
+    E.mt = { slot: 'mt', label: 'Meio da tarde', item: porId(pl.mt) };
   }
+  const extras = Object.values(E);
+  extras.forEach(e => e.dose = 1);
   const alm = porId(pl.almoco), jan = porId(pl.jantar);
   const kExtras = extras.reduce((s, e) => s + nutri(e.item.ing).k, 0);
   const kMains = nutri(alm.ing).k + nutri(jan.ing).k + (S.perfil.sopa ? nutri(SOPA.ing).k : 0);
   const dose = clamp(Math.round((m.k - kExtras) / kMains * 20) / 20, 0.6, 2.2);
-
   const main = (slot, label, item) => ({ slot, label, item, dose, main: true });
-  const E = Object.fromEntries(extras.map(e => [e.slot, Object.assign(e, { dose: 1 })]));
   let ordem;
-  if (tipo === 'descanso') ordem = [E.peq, main('almoco', 'Almoço', alm), E.lanche, main('jantar', 'Jantar', jan)];
-  else if (tarde || tipo === 'futebol') ordem = [E.peq, main('almoco', 'Almoço', alm), E.pre, { treino: tipo }, E.pos, main('jantar', 'Jantar', jan)];
-  else ordem = [E.pre, { treino: tipo }, E.peq, main('almoco', 'Almoço', alm), E.pos, main('jantar', 'Jantar', jan)];
-
+  if (tipo === 'descanso') ordem = [E.peq, E.mm, main('almoco', 'Almoço', alm), E.mt, main('jantar', 'Jantar', jan)];
+  else if (tarde) ordem = [E.peq, E.mm, main('almoco', 'Almoço', alm), E.pre, { treino: tipo }, E.pos, main('jantar', 'Jantar', jan)];
+  else ordem = [E.peq, { treino: tipo }, E.pos, main('almoco', 'Almoço', alm), E.mt, main('jantar', 'Jantar', jan)];
+  ordem = ordem.filter(Boolean);
   let tot = { k: 0, p: 0, c: 0, f: 0 };
   for (const o of ordem) if (o.item) { const n = nutri(o.item.ing, o.dose); for (const k in tot) tot[k] += n[k]; }
   if (S.perfil.sopa) { const n = nutri(SOPA.ing, dose); for (const k in tot) tot[k] += n[k]; }
   return { tipo, metas: m, ordem, dose, tot };
+}
+
+// Dicas sobre o pequeno-almoço habitual
+function dicasPeq() {
+  const it = S.perfil.peqItens || {}, pp = peqProprio(), m = metas('descanso'), out = [];
+  if (pp === null) { out.push('Sem pequeno-almoço, o lanche a meio da manhã é ainda mais importante para não chegares ao almoço cheio de fome.'); return out; }
+  if (!pp) return out;
+  const n = nutri(pp.ing);
+  if (it.croissant || it.pastel || it.bolachas) out.push('Troca o bolo/croissant/bolachas por pão integral com fiambre de peru: menos calorias e ficas saciado mais tempo.');
+  if (n.p < 15) out.push(`Tem pouca proteína (${fmt(n.p)} g). Junta um skyr, um ovo ou fiambre de peru para teres menos fome a meio da manhã.`);
+  if (it.acucar) out.push(`Cada pacote de açúcar são ~25 kcal. Tenta reduzir aos poucos.`);
+  if (it.sumo) out.push('Prefere a fruta inteira ao sumo: tem fibra e sacia mais.');
+  if (n.k > m.k * 0.3) out.push(`Tem ${fmt(n.k)} kcal, muito para o teu objetivo (ideal até ~${fmt(m.k * 0.25)} kcal).`);
+  if (!out.length) out.push('Bom pequeno-almoço para o teu objetivo 👍');
+  return out;
+}
+
+// ---------- Plano de perda de peso ----------
+function planoPeso() {
+  const p = S.perfil;
+  if (p.objetivo !== 'perder' || !+p.alvo || !+p.pesoInicial || !p.dataPlano) return null;
+  const ritmo = +p.ritmo || 0.5, ini = +p.pesoInicial, alvo = +p.alvo, total = ini - alvo;
+  const semanas = Math.ceil(total / ritmo);
+  const fim = addDias(p.dataPlano, semanas * 7);
+  const decorridas = Math.max(0, (parse(hoje()) - parse(p.dataPlano)) / 864e5 / 7);
+  const esperado = Math.max(alvo, ini - ritmo * decorridas);
+  const ult = S.pesos.length ? S.pesos[S.pesos.length - 1] : { kg: +p.peso, data: p.dataPlano };
+  const atual = +ult.kg;
+  const prog = clamp((ini - atual) / total, 0, 1);
+  const diasSemPesar = (parse(hoje()) - parse(ult.data)) / 864e5;
+  return { ritmo, ini, alvo, total, semanas, fim, esperado, atual, prog, diasSemPesar };
+}
+function cartaoPlano() {
+  const P = planoPeso(); if (!P) return '';
+  let estado;
+  if (P.atual <= P.alvo) estado = '<div class="note green">Objetivo atingido! 🎉 Vai ao Perfil e muda o objetivo para "Manter".</div>';
+  else if (P.atual <= P.esperado + 0.5) estado = '<span class="pill">Dentro do plano 👍</span>';
+  else estado = '<span class="pill warn">Um pouco atrás: mantém a consistência</span>';
+  let h = `<div class="card"><div class="row between"><h2>📉 O teu plano</h2><span class="muted">${fmt(P.ritmo, 2)} kg/semana</span></div>
+    <div class="row between small"><span>${fmt(P.ini, 1)} kg</span><b>${fmt(P.atual, 1)} kg</b><span>🎯 ${fmt(P.alvo, 1)} kg</span></div>
+    <div class="bar" style="height:10px"><i style="width:${P.prog * 100}%"></i></div>
+    <div class="muted" style="margin-top:6px">Perdidos ${fmt(Math.max(0, P.ini - P.atual), 1)} de ${fmt(P.total, 1)} kg · esperado agora: ${fmt(P.esperado, 1)} kg · fim previsto: ${bonito(P.fim)}</div>
+    <div style="margin-top:6px">${estado}</div>`;
+  if (P.diasSemPesar >= 7) h += `<div class="note">Já passou uma semana desde a última pesagem. Pesa-te de manhã, em jejum:</div>
+    <div class="row" style="margin-top:6px"><input inputmode="decimal" id="novopeso" placeholder="Peso (kg)"><button class="btn pri" data-act="peso">Registar</button></div>`;
+  return h + `</div>`;
 }
 
 // ---------- Treino ----------
@@ -375,11 +454,134 @@ function compras(wk) {
   return ordem.filter(s => sec[s]).map(s => ({ s, itens: sec[s].sort((a, b) => a.n.localeCompare(b.n, 'pt')) }));
 }
 
+// ---------- Questionário inicial ----------
+function wdNovo() {
+  const p = S.perfil;
+  return { nome: p.nome || '', sexo: p.sexo || 'M', idade: p.idade || '', altura: p.altura || '', peso: p.peso || '', alvo: p.alvo || '',
+    ritmo: +p.ritmo || 0.5, peqItens: Object.assign({}, p.peqItens || {}), semPeq: p.peqItens && !Object.values(p.peqItens).some(x => x > 0) };
+}
+function peqPicker(itens, ctx) {
+  let tot = { k: 0, p: 0 };
+  let h = '';
+  for (const x of PEQ_ITENS) {
+    const q = itens[x.id] || 0, n = nutri(x.ing);
+    tot.k += n.k * q; tot.p += n.p * q;
+    h += `<div class="pq ${q ? 'on' : ''}"><div style="flex:1"><div class="small">${esc(x.n)}</div><div class="muted">${fmt(n.k)} kcal</div></div>
+      <button class="btn sm" data-act="pq" data-id="${x.id}" data-v="-1" data-c="${ctx}">−</button><b class="q">${q}</b>
+      <button class="btn sm" data-act="pq" data-id="${x.id}" data-v="1" data-c="${ctx}">+</button></div>`;
+  }
+  return `<div class="pqtot">Total: <b>${fmt(tot.k)} kcal</b> · ${fmt(tot.p)} g proteína</div>${h}`;
+}
+function ritmos(w) {
+  return [
+    { v: 0.25, n: 'Muito gradual', d: 'Quase não se nota a diferença no prato' },
+    { v: 0.5, n: 'Gradual', d: 'O ritmo recomendado: perdes gordura sem perder músculo', rec: true },
+    { v: 0.75, n: 'Mais rápido', d: 'Exige mais disciplina', max: w * 0.01 < 0.75 },
+  ];
+}
+function vWizard() {
+  const w = UI.wd, st = UI.wiz, totalSteps = 5;
+  const msg = UI.wmsg ? `<div class="note">${esc(UI.wmsg)}</div>` : '';
+  const nav = (next = 'Continuar') => `${msg}<div class="row" style="margin-top:14px">${st > 0 ? '<button class="btn" data-act="wzback">‹ Voltar</button>' : ''}<button class="btn pri" style="flex:1" data-act="wznext">${next}</button></div>`;
+  const inp = (k, ph, mode = 'decimal') => `<input inputmode="${mode}" data-act="wz" data-k="${k}" value="${esc(w[k])}" placeholder="${ph}">`;
+  let h = `<div class="steps">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= st ? 'on' : ''}"></i>`).join('')}</div><div class="card">`;
+  if (st === 0) {
+    h += `<h2>Olá! 👋 Vamos montar o teu plano</h2><p class="small">Vou fazer-te umas perguntas rápidas: idade, peso, objetivo e o que costumas comer ao pequeno-almoço.</p>
+      <p class="small">Com isso defino um plano de <b>perda de peso gradual</b> e sugiro o que comer a meio da manhã e a meio da tarde.</p>` + nav('Começar');
+  } else if (st === 1) {
+    h += `<h2>Sobre ti</h2><label class="f">Nome</label>${inp('nome', 'O teu nome', 'text')}
+      <label class="f">Sexo</label><div class="seg"><button class="${w.sexo === 'M' ? 'on' : ''}" data-act="wzsexo" data-v="M">Masculino</button><button class="${w.sexo === 'F' ? 'on' : ''}" data-act="wzsexo" data-v="F">Feminino</button></div>
+      <div class="grid2"><div><label class="f">Idade</label>${inp('idade', 'anos', 'numeric')}</div><div><label class="f">Altura (cm)</label>${inp('altura', 'ex.: 178', 'numeric')}</div></div>
+      <p class="muted">A altura é precisa para calcular quantas calorias gastas.</p>` + nav();
+  } else if (st === 2) {
+    const hm = (+w.altura || 170) / 100, min = Math.ceil(18.5 * hm * hm), sug = Math.round(24.9 * hm * hm);
+    h += `<h2>O teu peso</h2><div class="grid2"><div><label class="f">Peso atual (kg)</label>${inp('peso', 'ex.: 92')}</div>
+      <div><label class="f">Peso que queres atingir (kg)</label>${inp('alvo', 'ex.: 82')}</div></div>
+      <p class="muted">Para a tua altura, o peso saudável vai de ${min} a ${sug} kg. Um primeiro objetivo de perder 5–10 % do peso já faz muita diferença.</p>` + nav();
+  } else if (st === 3) {
+    const peso = +w.peso, perder = peso - +w.alvo;
+    h += `<h2>A que ritmo?</h2><p class="small">Tens ${fmt(perder, 1)} kg para perder. Escolhe o ritmo:</p>`;
+    for (const r of ritmos(peso)) {
+      if (r.max) continue;
+      const sem = Math.ceil(perder / r.v), def = Math.round(r.v * 7700 / 7);
+      h += `<button class="opt ${w.ritmo === r.v ? 'on' : ''}" data-act="wzritmo" data-v="${r.v}"><div class="row between"><b>${r.n} · ${fmt(r.v, 2)} kg/semana</b>${r.rec ? '<span class="pill">⭐ Recomendado</span>' : ''}</div>
+        <div class="muted">${r.d}</div><div class="muted">≈ ${sem} semanas (até ${bonito(addDias(hoje(), sem * 7))}) · menos ~${def} kcal por dia</div></button>`;
+    }
+    h += nav();
+  } else if (st === 4) {
+    h += `<h2>O teu pequeno-almoço</h2><p class="small">O que costumas comer? Toca em + nas coisas que comes habitualmente.</p>
+      <label class="chk"><input type="checkbox" data-act="wzsempeq" ${w.semPeq ? 'checked' : ''}><span>Não costumo tomar pequeno-almoço</span></label>
+      ${w.semPeq ? '' : peqPicker(w.peqItens, 'wiz')}` + nav();
+  } else if (st === 5) {
+    // pré-visualização com os dados novos (sem gravar)
+    const old = S.perfil; NOSAVE = true; S.perfil = Object.assign({}, old, perfilDoWizard());
+    const P = { a: metas('descanso'), g: metas('ginasio'), f: metas('futebol') };
+    const R = refeicoesDia(hoje());
+    const dc = dicasPeq();
+    const perder = S.perfil.objetivo === 'perder';
+    const sem = perder ? Math.ceil((+w.peso - +w.alvo) / w.ritmo) : 0;
+    const lanches = R.ordem.filter(o => o.slot && !o.main && o.slot !== 'peq');
+    S.perfil = old; NOSAVE = false;
+    h += `<h2>O teu plano ✅</h2>
+      ${perder ? `<p class="small">De <b>${fmt(+w.peso, 1)} kg</b> para <b>${fmt(+w.alvo, 1)} kg</b> a ${fmt(w.ritmo, 2)} kg por semana: cerca de <b>${sem} semanas</b>, até ${bonito(addDias(hoje(), sem * 7))}.</p>` : '<p class="small">Objetivo: manter o peso e ganhar forma.</p>'}
+      <div class="grid2"><div class="stat"><b>${fmt(P.a.k)}</b><span>kcal em dia de descanso</span></div><div class="stat"><b>${fmt(P.g.k)}</b><span>kcal em dia de ginásio</span></div>
+      <div class="stat"><b>${fmt(P.f.k)}</b><span>kcal em dia de futebol</span></div><div class="stat"><b>${P.a.p} g</b><span>proteína por dia</span></div></div>
+      <h3>Pequeno-almoço</h3>${dc.map(d => `<div class="small">💡 ${esc(d)}</div>`).join('')}
+      <h3>Lanches sugeridos para hoje</h3>${lanches.map(o => `<div class="small"><b>${esc(o.label)}:</b> ${esc(o.item.n)} (${fmt(nutri(o.item.ing).k)} kcal)</div>`).join('')}
+      <p class="muted">Podes trocar qualquer lanche no ecrã Hoje. Pesa-te 1 vez por semana para acompanhar o plano.</p>` + nav('Começar o plano');
+  }
+  return h + `</div><p class="muted" style="padding:0 6px">Plano para adultos saudáveis. Com doenças, medicação ou gravidez, fala primeiro com um médico ou nutricionista.</p>`;
+}
+function perfilDoWizard() {
+  const w = UI.wd, peso = +w.peso, alvo = +w.alvo;
+  return { nome: w.nome, sexo: w.sexo, idade: w.idade, altura: w.altura, peso: String(peso), alvo: String(alvo), ritmo: w.ritmo,
+    objetivo: alvo < peso - 0.4 ? 'perder' : alvo > peso + 0.4 ? 'ganhar' : 'manter',
+    peqItens: w.semPeq ? {} : Object.assign({}, w.peqItens) };
+}
+function validaWizard() {
+  const w = UI.wd, st = UI.wiz;
+  if (st === 1) {
+    if (!(+w.idade >= 18 && +w.idade <= 90)) return +w.idade > 0 && +w.idade < 18 ? 'Esta app é pensada para adultos. Para menores, o plano deve ser feito com um médico.' : 'Indica a tua idade.';
+    if (!(+w.altura >= 130 && +w.altura <= 220)) return 'Indica a altura em centímetros (ex.: 178).';
+  }
+  if (st === 2) {
+    if (!(+w.peso >= 35 && +w.peso <= 300)) return 'Indica o teu peso atual em kg.';
+    if (!(+w.alvo >= 35 && +w.alvo <= 300)) return 'Indica o peso que queres atingir.';
+    const hm = +w.altura / 100, min = 18.5 * hm * hm;
+    if (+w.alvo < min) return `Esse peso fica abaixo do saudável para a tua altura. O mínimo recomendado é ${Math.ceil(min)} kg.`;
+  }
+  if (st === 4 && !w.semPeq && !Object.values(w.peqItens).some(x => x > 0)) return 'Escolhe o que comes, ou marca "Não costumo tomar pequeno-almoço".';
+  return '';
+}
+function concluirWizard() {
+  const np = perfilDoWizard();
+  Object.assign(S.perfil, np, { pesoInicial: np.peso, dataPlano: hoje(), wizard: true });
+  const data = hoje(), kg = +np.peso;
+  S.pesos = S.pesos.filter(x => x.data !== data); S.pesos.push({ data, kg }); S.pesos.sort((a, b) => a.data.localeCompare(b.data));
+  // os lanches voltam a ser escolhidos para as novas metas
+  const wk = segunda(hoje());
+  for (const [k, sem] of Object.entries(S.semanas)) if (k >= wk) sem.d.forEach(d => { delete d.mm; delete d.mt; });
+  save();
+}
+function abrirPeqEditor() {
+  fecharTrocas();
+  const it = S.perfil.peqItens || {}, sem = S.perfil.peqItens && !Object.values(it).some(x => x > 0);
+  const dc = dicasPeq();
+  const h = `<div class="sheet" data-act="fechar"><div class="sheetc"><div class="row between"><h2 style="margin:0">O teu pequeno-almoço</h2><button class="icon" data-act="fechar">✕</button></div>
+    ${dc.map(d => `<div class="note">💡 ${esc(d)}</div>`).join('')}
+    <label class="chk"><input type="checkbox" data-act="peqsem" ${sem ? 'checked' : ''}><span>Não costumo tomar pequeno-almoço</span></label>
+    ${sem ? '' : peqPicker(it, 'sheet')}<button class="btn pri full" style="margin-top:10px" data-act="fechar">Feito</button></div></div>`;
+  const w = document.createElement('div'); w.id = 'sheetwrap'; w.innerHTML = h; document.body.appendChild(w);
+  const sy = UI.peqScroll; if (sy) w.querySelector('.sheetc').scrollTop = sy;
+}
+
 // ---------- Ecrãs ----------
 const $ = s => document.querySelector(s);
 function render() {
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === UI.tab));
-  const h = { hoje: vHoje, refeicoes: vRefeicoes, treino: vTreino, perfil: vPerfil }[UI.tab]();
+  const wiz = UI.wiz !== null && UI.wiz !== undefined;
+  $('#tabs').style.display = wiz ? 'none' : '';
+  const h = wiz ? vWizard() : { hoje: vHoje, refeicoes: vRefeicoes, treino: vTreino, perfil: vPerfil }[UI.tab]();
   $('#main').innerHTML = h;
   $('#sub').textContent = bonito(hoje());
   renderTimer();
@@ -405,8 +607,9 @@ function itemHtml(o, data) {
     const q = i.u ? `${fmt(gg / i.u, gg / i.u % 1 ? 1 : 0)} ${i.un}` : `${Math.round(gg / 5) * 5} ${i.ml ? 'ml' : 'g'}`;
     return `<li>${esc(i.n)}: ${q}</li>`;
   }).join('');
+  if (o.item.proprio) { const dc = dicasPeq(); if (dc.length && !/Bom pequeno/.test(dc[0])) quem += `<div class="note" style="margin-top:6px">💡 ${esc(dc[0])}</div>`; }
   return `<div class="meal"><div class="row between"><span class="slot">${o.label}</span>
-    <button class="btn sm" data-act="trocar" data-d="${data}" data-s="${o.slot}">⇄ Trocar</button></div>
+    ${o.item.proprio ? `<button class="btn sm" data-act="editpeq">✎ Editar</button>` : `<button class="btn sm" data-act="trocar" data-d="${data}" data-s="${o.slot}">⇄ Trocar</button>`}</div>
     <div class="name">${esc(o.item.n)}</div>${quem}
     <details><summary>Ingredientes${o.item.prep ? ' e preparação' : ''} (a tua dose)</summary><ul class="ing">${ings}</ul>${o.item.prep ? `<div class="small">${esc(o.item.prep)}</div>` : ''}</details></div>`;
 }
@@ -419,6 +622,7 @@ function vHoje() {
     <button class="btn sm" data-act="dia" data-v="-1">‹</button>
     <b>${isHoje ? 'Hoje · ' : ''}${bonito(data)}</b>
     <button class="btn sm" data-act="dia" data-v="1">›</button></div>`;
+  if (isHoje) h += cartaoPlano();
 
   // Treino
   h += `<div class="card"><div class="row between"><h2>${TIPO_ICO[tp]} ${TIPO_TXT[tp]}</h2>`;
@@ -573,7 +777,11 @@ function vTreino() {
 
 function vPerfil() {
   const p = S.perfil;
-  let h = `<div class="card"><h2>Os teus dados</h2>
+  const P = planoPeso();
+  let h = `<div class="card"><h2>🎯 Objetivo e plano</h2>
+    ${P ? `<p class="small">Perder de ${fmt(P.ini, 1)} kg para ${fmt(P.alvo, 1)} kg a ${fmt(P.ritmo, 2)} kg/semana · fim previsto ${bonito(P.fim)}.</p>` : `<p class="small">Objetivo atual: ${{ perder: 'perder peso', manter: 'manter', ganhar: 'ganhar massa' }[p.objetivo] || '—'}.</p>`}
+    <div class="row"><button class="btn" style="flex:1" data-act="editpeq">🍳 O meu pequeno-almoço</button><button class="btn" style="flex:1" data-act="wzinicio">↺ Refazer questionário</button></div></div>`;
+  h += `<div class="card"><h2>Os teus dados</h2>
     <label class="f">Nome</label><input data-act="pf" data-k="nome" value="${esc(p.nome)}">
     <div class="grid2"><div><label class="f">Sexo</label><select data-act="pf" data-k="sexo"><option value="M" ${p.sexo === 'M' ? 'selected' : ''}>Masculino</option><option value="F" ${p.sexo === 'F' ? 'selected' : ''}>Feminino</option></select></div>
     <div><label class="f">Idade</label><input inputmode="numeric" data-act="pf" data-k="idade" value="${esc(p.idade)}"></div>
@@ -669,6 +877,24 @@ document.addEventListener('click', e => {
     case 'dia': UI.dia = addDias(UI.dia, +v); break;
     case 'marcar': marcar(b.dataset.d, v); break;
     case 'trocar': abrirPratos(b.dataset.d, b.dataset.s); return;
+    case 'wznext': {
+      const err = validaWizard(); UI.wmsg = err; if (err) break;
+      if (UI.wiz === 2 && !(+UI.wd.alvo < +UI.wd.peso - 0.4)) UI.wiz = 4;
+      else if (UI.wiz === 5) { concluirWizard(); UI.wiz = null; UI.tab = 'hoje'; UI.dia = hoje(); toast('Plano criado 💪'); }
+      else UI.wiz++;
+      window.scrollTo(0, 0); break;
+    }
+    case 'wzback': UI.wmsg = ''; UI.wiz = UI.wiz === 4 && !(+UI.wd.alvo < +UI.wd.peso - 0.4) ? 2 : Math.max(0, UI.wiz - 1); window.scrollTo(0, 0); break;
+    case 'wzsexo': UI.wd.sexo = v; break;
+    case 'wzritmo': UI.wd.ritmo = +v; break;
+    case 'wzinicio': UI.wd = wdNovo(); UI.wiz = 0; UI.wmsg = ''; window.scrollTo(0, 0); break;
+    case 'editpeq': UI.peqScroll = 0; abrirPeqEditor(); return;
+    case 'pq': {
+      const tgt = b.dataset.c === 'wiz' ? UI.wd.peqItens : (S.perfil.peqItens = S.perfil.peqItens || {});
+      tgt[b.dataset.id] = clamp((tgt[b.dataset.id] || 0) + +v, 0, 6);
+      if (b.dataset.c === 'sheet') { save(); const sc = b.closest('.sheetc'); UI.peqScroll = sc ? sc.scrollTop : 0; abrirPeqEditor(); render(); return; }
+      { const y = window.scrollY; render(); window.scrollTo(0, y); } return;
+    }
     case 'pratosel': aplicarPrato(b.dataset.d, b.dataset.s, b.dataset.id, b.dataset.m); fecharTrocas();
       toast(b.dataset.m === 'sempre' ? 'Trocado em todas as semanas · lista atualizada' : 'Trocado · lista de compras atualizada'); break;
     case 'gostar': S.naoGosto = (S.naoGosto || []).filter(x => x !== v); save(); toast('Volta a aparecer nas próximas ementas'); break;
@@ -682,7 +908,7 @@ document.addEventListener('click', e => {
       partilhar(txt); return;
     }
     case 'trocarex': abrirTrocas(+b.dataset.e); return;
-    case 'fechar': if (e.target === b || b.tagName === 'BUTTON') fecharTrocas(); return;
+    case 'fechar': if (e.target === b || b.tagName === 'BUTTON') { fecharTrocas(); render(); } return;
     case 'altsel': definirTroca(sessaoTreino().id, +b.dataset.e, b.dataset.img, b.dataset.m); fecharTrocas(); toast(b.dataset.m === 'hoje' ? 'Trocado só para hoje' : 'Trocado no plano'); break;
     case 'altreset': reporTroca(sessaoTreino().id, +b.dataset.e); fecharTrocas(); toast('Exercício original reposto'); break;
     case 'zoom': {
@@ -723,6 +949,8 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => {
   const el = e.target, a = el.dataset && el.dataset.act; if (!a) return;
   if (a === 'pf') { S.perfil[el.dataset.k] = el.value.replace(',', '.'); save(); render(); }
+  else if (a === 'wzsempeq') { UI.wd.semPeq = el.checked; render(); }
+  else if (a === 'peqsem') { S.perfil.peqItens = el.checked ? {} : { cafe: 1 }; save(); UI.peqScroll = 0; abrirPeqEditor(); render(); }
   else if (a === 'pfchk') { S.perfil[el.dataset.k] = el.checked; save(); render(); }
   else if (a === 'excl') {
     const k = el.dataset.k, ex = new Set(S.perfil.excl); el.checked ? ex.add(k) : ex.delete(k); S.perfil.excl = [...ex];
@@ -736,7 +964,9 @@ document.addEventListener('change', e => {
 });
 
 document.addEventListener('input', e => {
-  const el = e.target; if (!el.dataset || el.dataset.act !== 'set') return;
+  const el = e.target;
+  if (el.dataset && el.dataset.act === 'wz') { UI.wd[el.dataset.k] = el.dataset.k === 'nome' ? el.value : el.value.replace(',', '.'); return; }
+  if (!el.dataset || el.dataset.act !== 'set') return;
   const t = sessaoTreino();
   if (!S.rascunho || S.rascunho.id !== t.id) S.rascunho = { id: t.id, sets: [] };
   const ei = +el.dataset.e, si = +el.dataset.s;
@@ -756,6 +986,8 @@ document.addEventListener('input', e => {
 });
 
 document.querySelectorAll('#tabs button').forEach(b => b.addEventListener('click', () => { UI.tab = b.dataset.tab; window.scrollTo(0, 0); render(); }));
+
+if (!S.perfil.wizard) { UI.wd = wdNovo(); UI.wiz = 0; }
 
 // Ao voltar à app noutro dia, mostra o dia certo
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { UI.dia = hoje(); render(); } });
