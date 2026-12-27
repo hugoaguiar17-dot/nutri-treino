@@ -93,8 +93,9 @@ function metas(tipo) {
   const bmr = 10 * w + 6.25 * h - 5 * a + (p.sexo === 'M' ? 5 : -161);
   const treino = { ginasio: w * 5 * 40 / 60, futebol: w * 7, cardio: w * 8 * 0.5, descanso: 0 }[tipo] || 0;
   const ajuste = p.objetivo === 'perder' ? -Math.round((+p.ritmo || 0.5) * 7700 / 7) : p.objetivo === 'ganhar' ? 300 : 0;
-  const kmin = Math.max(bmr * 1.1, p.sexo === 'M' ? 1500 : 1250); // nunca abaixo disto
-  const k = Math.round(Math.max(kmin, bmr * 1.35 + treino + ajuste) / 10) * 10;
+  const kmin = Math.max(bmr, p.sexo === 'M' ? 1500 : 1200); // nunca abaixo do metabolismo basal
+  const extra = p.objetivo === 'perder' ? (+p.ajusteKcal || 0) : 0; // ajustes das revisões quinzenais
+  const k = Math.round(Math.max(kmin, bmr * 1.35 + treino + ajuste + extra) / 10) * 10;
   // perder: 1,6 g por kg do peso-objetivo (realista e suficiente para manter músculo)
   const prot = p.objetivo === 'perder' ? Math.round((+p.alvo || w) * 1.6) : Math.round(w * 1.8);
   const gord = Math.round(w * 0.9);
@@ -291,6 +292,70 @@ function planoPeso() {
   const diasSemPesar = (parse(hoje()) - parse(ult.data)) / 864e5;
   return { ritmo, ini, alvo, total, semanas, fim, esperado, atual, prog, diasSemPesar };
 }
+const PESAGEM_DIAS = 15;
+function ultimaRevisao() {
+  const r = S.perfil.ultimaRevisao;
+  return r && r.data ? r : { data: S.perfil.dataPlano || hoje(), kg: +S.perfil.pesoInicial || +S.perfil.peso };
+}
+// Compara o ritmo real com o planeado e ajusta as calorias (passos de 100–150 kcal)
+function reverPlano(kg) {
+  const p = S.perfil, P = planoPeso();
+  if (!P) return null;
+  const rv = ultimaRevisao(), dias = (parse(hoje()) - parse(rv.data)) / 864e5;
+  if (dias < 12) return null; // revisão só de ~15 em 15 dias
+  const semanas = dias / 7, ritmoReal = (rv.kg - kg) / semanas, prev = P.ritmo;
+  const antes = metas('descanso').k;
+  let delta = 0, titulo, txt;
+  if (kg <= +p.alvo) {
+    titulo = 'Objetivo atingido! 🎉'; txt = `Chegaste aos ${fmt(kg, 1)} kg. Vai ao Perfil e muda o objetivo para "Manter", para as calorias subirem.`;
+  } else if (ritmoReal < 0) {
+    delta = -150; titulo = 'O peso subiu um pouco';
+    txt = `Subiste ${fmt(-ritmoReal * semanas, 1)} kg em ${Math.round(dias)} dias. Pode ser retenção de líquidos, mas por precaução baixei 150 kcal por dia. Confirma se estás a seguir as porções e os lanches.`;
+  } else if (ritmoReal < prev * 0.5) {
+    delta = -150; titulo = 'Estás a perder mais devagar do que o plano';
+    txt = `Perdeste ${fmt(ritmoReal, 2)} kg por semana (o plano é ${fmt(prev, 2)}). Baixei 150 kcal por dia.`;
+  } else if (ritmoReal < prev * 0.8) {
+    delta = -100; titulo = 'Um pouco abaixo do ritmo';
+    txt = `Perdeste ${fmt(ritmoReal, 2)} kg por semana (o plano é ${fmt(prev, 2)}). Baixei 100 kcal por dia.`;
+  } else if (ritmoReal > prev * 1.6) {
+    delta = 150; titulo = 'Estás a perder depressa demais';
+    txt = `Perdeste ${fmt(ritmoReal, 2)} kg por semana (o plano é ${fmt(prev, 2)}). Perder depressa demais faz perder músculo, por isso subi 150 kcal por dia.`;
+  } else if (ritmoReal > prev * 1.3) {
+    delta = 100; titulo = 'Acima do ritmo previsto';
+    txt = `Perdeste ${fmt(ritmoReal, 2)} kg por semana (o plano é ${fmt(prev, 2)}). Subi 100 kcal por dia para manteres um ritmo saudável.`;
+  } else {
+    titulo = 'No ritmo certo 👍'; txt = `Perdeste ${fmt(ritmoReal, 2)} kg por semana, como previsto. O plano mantém-se.`;
+  }
+  const velho = +p.ajusteKcal || 0;
+  p.ajusteKcal = clamp(velho + delta, -400, 300);
+  p.peso = String(kg);
+  let depois = metas('descanso').k;
+  if (delta < 0 && depois > antes + delta + 20) txt += ' Chegaste ao mínimo de calorias recomendado, por isso em vez de comer ainda menos junta 10 minutos de cardio aos treinos ou uma caminhada de 30 minutos nos dias de descanso.';
+  const reg = { data: hoje(), kg, ritmo: Math.round(ritmoReal * 100) / 100, delta: p.ajusteKcal - velho, antes, depois, titulo, txt };
+  (S.revisoes = S.revisoes || []).push(reg);
+  p.ultimaRevisao = { data: hoje(), kg };
+  return reg;
+}
+function mostrarRevisao(r) {
+  fecharTrocas();
+  const h = `<div class="sheet" data-act="fechar"><div class="sheetc"><div class="row between"><h2 style="margin:0">Revisão do plano</h2><button class="icon" data-act="fechar">✕</button></div>
+    <h3 style="text-transform:none;color:var(--ink);font-size:16px">${esc(r.titulo)}</h3><p class="small">${esc(r.txt)}</p>
+    <div class="grid2"><div class="stat"><b>${fmt(r.antes)}</b><span>kcal antes (descanso)</span></div><div class="stat"><b>${fmt(r.depois)}</b><span>kcal agora (descanso)</span></div></div>
+    <p class="muted">As tuas porções do almoço e do jantar já foram ajustadas. Próxima pesagem: ${bonito(addDias(r.data, PESAGEM_DIAS))}.</p>
+    ${r.delta ? '<button class="btn full" data-act="anularrev">Não quero este ajuste</button>' : ''}
+    <button class="btn pri full" style="margin-top:8px" data-act="fechar">OK</button></div></div>`;
+  const w = document.createElement('div'); w.id = 'sheetwrap'; w.innerHTML = h; document.body.appendChild(w);
+}
+function lembrarPesagem() {
+  if (UI.wiz !== null || !planoPeso() || S.perfil.lembrouEm === hoje()) return;
+  const rv = ultimaRevisao(); if ((parse(hoje()) - parse(rv.data)) / 864e5 < PESAGEM_DIAS) return;
+  S.perfil.lembrouEm = hoje(); save();
+  const h = `<div class="sheet" data-act="fechar"><div class="sheetc"><div class="row between"><h2 style="margin:0">⚖️ Hora de te pesares</h2><button class="icon" data-act="fechar">✕</button></div>
+    <p class="small">Passaram 15 dias desde a última pesagem. Pesa-te de manhã, em jejum e depois de ir à casa de banho. Com o peso novo vejo se estás no ritmo e ajusto as calorias se for preciso.</p>
+    <div class="row"><input inputmode="decimal" id="novopeso" placeholder="Peso (kg)"><button class="btn pri" data-act="peso">Registar</button></div>
+    <button class="btn full" style="margin-top:8px" data-act="fechar">Lembra-me mais tarde</button></div></div>`;
+  const w = document.createElement('div'); w.id = 'sheetwrap'; w.innerHTML = h; document.body.appendChild(w);
+}
 function cartaoPlano() {
   const P = planoPeso(); if (!P) return '';
   let estado;
@@ -302,8 +367,11 @@ function cartaoPlano() {
     <div class="bar" style="height:10px"><i style="width:${P.prog * 100}%"></i></div>
     <div class="muted" style="margin-top:6px">Perdidos ${fmt(Math.max(0, P.ini - P.atual), 1)} de ${fmt(P.total, 1)} kg · esperado agora: ${fmt(P.esperado, 1)} kg · fim previsto: ${bonito(P.fim)}</div>
     <div style="margin-top:6px">${estado}</div>`;
-  if (P.diasSemPesar >= 7) h += `<div class="note">Já passou uma semana desde a última pesagem. Pesa-te de manhã, em jejum:</div>
+  const rv = ultimaRevisao(), dRev = Math.floor((parse(hoje()) - parse(rv.data)) / 864e5), falta = PESAGEM_DIAS - dRev;
+  if (falta <= 0) h += `<div class="note"><b>⚖️ Pesagem quinzenal:</b> já passaram ${dRev} dias. Pesa-te de manhã, em jejum, e eu revejo o plano se for preciso.</div>
     <div class="row" style="margin-top:6px"><input inputmode="decimal" id="novopeso" placeholder="Peso (kg)"><button class="btn pri" data-act="peso">Registar</button></div>`;
+  else h += `<div class="muted" style="margin-top:6px">⚖️ Próxima pesagem e revisão do plano: daqui a ${falta} ${falta === 1 ? 'dia' : 'dias'} (${bonito(addDias(rv.data, PESAGEM_DIAS))}).</div>`;
+  if (+S.perfil.ajusteKcal) h += `<div class="muted">Ajuste atual das revisões: ${+S.perfil.ajusteKcal > 0 ? '+' : ''}${S.perfil.ajusteKcal} kcal/dia.</div>`;
   return h + `</div>`;
 }
 
@@ -528,7 +596,7 @@ function vWizard() {
       <div class="stat"><b>${fmt(P.f.k)}</b><span>kcal em dia de futebol</span></div><div class="stat"><b>${P.a.p} g</b><span>proteína por dia</span></div></div>
       <h3>Pequeno-almoço</h3>${dc.map(d => `<div class="small">💡 ${esc(d)}</div>`).join('')}
       <h3>Lanches sugeridos para hoje</h3>${lanches.map(o => `<div class="small"><b>${esc(o.label)}:</b> ${esc(o.item.n)} (${fmt(nutri(o.item.ing).k)} kcal)</div>`).join('')}
-      <p class="muted">Podes trocar qualquer lanche no ecrã Hoje. Pesa-te 1 vez por semana para acompanhar o plano.</p>` + nav('Começar o plano');
+      <p class="muted">Podes trocar qualquer lanche no ecrã Hoje. De 15 em 15 dias peço-te o peso e ajusto o plano se for preciso.</p>` + nav('Começar o plano');
   }
   return h + `</div><p class="muted" style="padding:0 6px">Plano para adultos saudáveis. Com doenças, medicação ou gravidez, fala primeiro com um médico ou nutricionista.</p>`;
 }
@@ -555,7 +623,8 @@ function validaWizard() {
 }
 function concluirWizard() {
   const np = perfilDoWizard();
-  Object.assign(S.perfil, np, { pesoInicial: np.peso, dataPlano: hoje(), wizard: true });
+  Object.assign(S.perfil, np, { pesoInicial: np.peso, dataPlano: hoje(), wizard: true, ajusteKcal: 0, ultimaRevisao: { data: hoje(), kg: +np.peso } });
+  S.revisoes = [];
   const data = hoje(), kg = +np.peso;
   S.pesos = S.pesos.filter(x => x.data !== data); S.pesos.push({ data, kg }); S.pesos.sort((a, b) => a.data.localeCompare(b.data));
   // os lanches voltam a ser escolhidos para as novas metas
@@ -780,7 +849,8 @@ function vPerfil() {
   const P = planoPeso();
   let h = `<div class="card"><h2>🎯 Objetivo e plano</h2>
     ${P ? `<p class="small">Perder de ${fmt(P.ini, 1)} kg para ${fmt(P.alvo, 1)} kg a ${fmt(P.ritmo, 2)} kg/semana · fim previsto ${bonito(P.fim)}.</p>` : `<p class="small">Objetivo atual: ${{ perder: 'perder peso', manter: 'manter', ganhar: 'ganhar massa' }[p.objetivo] || '—'}.</p>`}
-    <div class="row"><button class="btn" style="flex:1" data-act="editpeq">🍳 O meu pequeno-almoço</button><button class="btn" style="flex:1" data-act="wzinicio">↺ Refazer questionário</button></div></div>`;
+    ${(S.revisoes || []).length ? `<h3>Revisões (de 15 em 15 dias)</h3>${S.revisoes.slice(-6).reverse().map(r => `<div class="small" style="padding:4px 0;border-bottom:1px solid var(--line)"><b>${bonito(r.data)}</b> · ${fmt(r.kg, 1)} kg · ${fmt(r.ritmo, 2)} kg/sem. · ${r.delta ? (r.delta > 0 ? '+' : '') + r.delta + ' kcal' : 'sem alteração'}<div class="muted">${esc(r.titulo)}</div></div>`).join('')}` : ''}
+    <div class="row" style="margin-top:8px"><button class="btn" style="flex:1" data-act="editpeq">🍳 O meu pequeno-almoço</button><button class="btn" style="flex:1" data-act="wzinicio">↺ Refazer questionário</button></div></div>`;
   h += `<div class="card"><h2>Os teus dados</h2>
     <label class="f">Nome</label><input data-act="pf" data-k="nome" value="${esc(p.nome)}">
     <div class="grid2"><div><label class="f">Sexo</label><select data-act="pf" data-k="sexo"><option value="M" ${p.sexo === 'M' ? 'selected' : ''}>Masculino</option><option value="F" ${p.sexo === 'F' ? 'selected' : ''}>Feminino</option></select></div>
@@ -832,7 +902,7 @@ function vPerfil() {
 
 function grafPeso() {
   const P = S.pesos.slice(-30);
-  if (P.length < 2) return P.length ? `<p class="muted">Primeiro registo: ${fmt(P[0].kg, 1)} kg em ${bonito(P[0].data)}.</p>` : '<p class="muted">Regista o peso 1 vez por semana, de manhã e em jejum.</p>';
+  if (P.length < 2) return P.length ? `<p class="muted">Primeiro registo: ${fmt(P[0].kg, 1)} kg em ${bonito(P[0].data)}.</p>` : '<p class="muted">Regista o peso de 15 em 15 dias, de manhã e em jejum.</p>';
   const ks = P.map(x => x.kg), mn = Math.min(...ks) - 1, mx = Math.max(...ks) + 1, W = 300, H = 140;
   const pts = P.map((x, i) => [10 + i * (W - 20) / (P.length - 1), H - 15 - (x.kg - mn) / (mx - mn) * (H - 30)]);
   const dif = P[P.length - 1].kg - P[0].kg;
@@ -930,10 +1000,19 @@ document.addEventListener('click', e => {
     case 'famadd': S.familia.push({ nome: '', idade: '', sexo: 'F' }); save(); break;
     case 'famdel': S.familia.splice(+b.dataset.i, 1); save(); break;
     case 'peso': {
-      const kg = parseFloat(($('#novopeso').value || '').replace(',', '.'));
+      const inp = b.parentElement.querySelector('input') || $('#novopeso');
+      const kg = parseFloat((inp.value || '').replace(',', '.'));
       if (!(kg > 30 && kg < 300)) { toast('Peso inválido'); return; }
       const data = hoje(); S.pesos = S.pesos.filter(x => x.data !== data); S.pesos.push({ data, kg }); S.pesos.sort((a, b) => a.data.localeCompare(b.data));
-      S.perfil.peso = kg; save(); toast('Registado'); break;
+      S.perfil.peso = String(kg);
+      const rv = reverPlano(kg); save(); fecharTrocas();
+      if (rv) { render(); mostrarRevisao(rv); return; }
+      toast('Registado'); break;
+    }
+    case 'anularrev': {
+      const r = (S.revisoes || [])[S.revisoes.length - 1];
+      if (r && r.delta) { S.perfil.ajusteKcal = (+S.perfil.ajusteKcal || 0) - r.delta; r.delta = 0; r.titulo += ' (ajuste anulado)'; save(); toast('Ajuste anulado'); }
+      fecharTrocas(); break;
     }
     case 'exportar': partilhar(JSON.stringify(S)); return;
     case 'importar': {
@@ -988,8 +1067,9 @@ document.addEventListener('input', e => {
 document.querySelectorAll('#tabs button').forEach(b => b.addEventListener('click', () => { UI.tab = b.dataset.tab; window.scrollTo(0, 0); render(); }));
 
 if (!S.perfil.wizard) { UI.wd = wdNovo(); UI.wiz = 0; }
+setTimeout(lembrarPesagem, 600);
 
 // Ao voltar à app noutro dia, mostra o dia certo
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { UI.dia = hoje(); render(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { UI.dia = hoje(); render(); setTimeout(lembrarPesagem, 400); } });
 
 render();

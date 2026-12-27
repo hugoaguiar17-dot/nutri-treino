@@ -5,6 +5,7 @@ App Android pessoal que junta nutricionista e personal trainer.
 ## Questionário e plano de perda de peso
 - Na primeira abertura pergunta idade, altura, peso atual, peso-objetivo, ritmo (0,25 / 0,5 / 0,75 kg por semana) e o pequeno-almoço habitual
 - Define um défice calórico gradual (nunca abaixo de um mínimo seguro) e mostra a data prevista e o progresso face ao esperado
+- De 15 em 15 dias pede o peso e revê o plano: se perderes devagar baixa 100–150 kcal/dia, se perderes depressa demais sobe (o ajuste pode ser anulado)
 - Sugere lanches a meio da manhã e a meio da tarde dentro do orçamento de calorias, com dicas para o pequeno-almoço
 
 ## Alimentação (família toda)
