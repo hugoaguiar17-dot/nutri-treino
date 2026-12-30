@@ -9,7 +9,7 @@ function defaultState() {
   return {
     v: 1,
     perfil: { nome: 'Hugo', sexo: 'M', idade: '', peso: '', altura: '', objetivo: 'manter',
-      futebolDia: 3, horaTreino: 'tarde', sopa: true, excl: [] },
+      futebolDia: 3, horaTreino: 'tarde', sopa: true, excl: [], diasEmenta: [1, 2, 3, 4] },
     familia: [],
     dias: {},       // 'AAAA-MM-DD' -> { estado: 'feito'|'nao', extra, agua, treinoId }
     semanas: {},    // segunda-feira 'AAAA-MM-DD' -> { d: [ {almoco, jantar, peq, pre, pos, lanche} x7 ] }
@@ -497,12 +497,17 @@ function sugestao(tid, ei) {
   return { txt: `Mantém ${fmt(kg, kg % 1 ? 1 : 0)} kg e tenta mais 1 repetição.`, cls: 'blue' };
 }
 
+// Dias da semana (0 = domingo) em que a app sugere refeições
+function temEmentaDia(i) { const d = S.perfil.diasEmenta; return !Array.isArray(d) || d.includes(i); }
+function temEmenta(data) { const d = S.perfil.diasEmenta; return !Array.isArray(d) || d.includes(parse(data).getDay()); }
+
 // ---------- Lista de compras ----------
 function compras(wk) {
   const sem = semana(wk), F = dosesFamilia(), tot = {};
   const add = (ing, f) => { for (const [k, g] of Object.entries(ing)) tot[k] = (tot[k] || 0) + g * f; };
   for (let i = 0; i < 7; i++) {
     const data = addDias(wk, i);
+    if (!temEmenta(data)) continue;
     const r = perfilCompleto() ? refeicoesDia(data) : null;
     const dH = r ? r.dose : 1.1;
     const pl = sem.d[i];
@@ -710,6 +715,12 @@ function vHoje() {
   }
   h += `</div>`;
 
+  if (!temEmenta(data)) {
+    h += `<div class="card"><h2>🍽️ Sem ementa à ${DIAS_NOME[parse(data).getDay()].toLowerCase()}</h2>
+      <p class="small">Hoje comes o que quiseres. Se quiseres manter o plano, aponta para cerca de <b>${fmt(m.k)} kcal</b> e <b>${m.p} g de proteína</b>.</p>
+      <ul class="ing"><li>Metade do prato com legumes ou salada</li><li>Um quarto com proteína (carne, peixe, ovos)</li><li>Um quarto com arroz, massa ou batata</li><li>Água em vez de refrigerantes; se beberes álcool, com moderação</li></ul>
+      <p class="muted">Podes mudar os dias com ementa no Perfil.</p></div>`;
+  } else {
   // Metas
   const pct = (a, b) => clamp(a / b * 100, 0, 100);
   h += `<div class="card"><h2>Meta do dia ${R.tipo === 'descanso' ? '<span class="pill grey">descanso</span>' : '<span class="pill">treino</span>'}</h2>
@@ -731,6 +742,7 @@ function vHoje() {
   }
   if (S.perfil.sopa) h += `<div class="muted" style="margin-top:6px">🥣 Sopa de legumes ao jantar para todos (incluída nas contas).</div>`;
   h += `</div>`;
+  }
 
   // Água
   const copos = m.agua / 250, agua = d.agua || 0;
@@ -752,6 +764,7 @@ function vRefeicoes() {
     h += `<div class="card">`;
     for (let i = 0; i < 7; i++) {
       const data = addDias(wk, i), pl = sem.d[i], tp = tipoPlaneado(data);
+      if (!temEmenta(data)) { h += `<div class="day ${data === hoje() ? 'today' : ''}"><div class="row between"><span class="dname">${DIAS_NOME[parse(data).getDay()]}</span><span class="muted">${TIPO_ICO[tp]} ${TIPO_TXT[tp]}</span></div><div class="small muted">Sem ementa: comes livremente</div></div>`; continue; }
       h += `<div class="day ${data === hoje() ? 'today' : ''}"><div class="row between"><span class="dname">${DIAS_NOME[parse(data).getDay()]}</span><span class="muted">${TIPO_ICO[tp]} ${TIPO_TXT[tp]}</span></div>
         <div class="row between"><span class="small"><span class="muted">Almoço:</span> ${esc(porId(pl.almoco).n)}</span><button class="btn sm" data-act="trocar" data-d="${data}" data-s="almoco">⇄</button></div>
         <div class="row between"><span class="small"><span class="muted">Jantar:</span> ${esc(porId(pl.jantar).n)}</span><button class="btn sm" data-act="trocar" data-d="${data}" data-s="jantar">⇄</button></div></div>`;
@@ -866,7 +879,9 @@ function vPerfil() {
     <div><label class="f">Treino de ginásio</label><select data-act="pf" data-k="horaTreino">
       <option value="manha" ${p.horaTreino === 'manha' ? 'selected' : ''}>De manhã</option>
       <option value="tarde" ${p.horaTreino !== 'manha' ? 'selected' : ''}>Ao fim do dia</option></select></div></div>
-    <label class="chk" style="margin-top:8px"><input type="checkbox" data-act="pfchk" data-k="sopa" ${p.sopa ? 'checked' : ''}><span>Sopa de legumes ao jantar</span></label>`;
+    <label class="chk" style="margin-top:8px"><input type="checkbox" data-act="pfchk" data-k="sopa" ${p.sopa ? 'checked' : ''}><span>Sopa de legumes ao jantar</span></label>
+    <label class="f">Dias com ementa (a app sugere as refeições)</label>
+    <div class="dias">${[1, 2, 3, 4, 5, 6, 0].map(i => `<button class="${temEmentaDia(i) ? 'on' : ''}" data-act="diaementa" data-v="${i}">${DIAS_CURTO[i]}</button>`).join('')}</div>`;
   if (perfilCompleto()) {
     const a = metas('descanso'), b = metas('ginasio'), c = metas('futebol');
     h += `<div class="note green">Descanso: ${fmt(a.k)} kcal · Ginásio: ${fmt(b.k)} kcal · Futebol: ${fmt(c.k)} kcal. Proteína: ${a.p} g por dia.</div>`;
@@ -947,6 +962,10 @@ document.addEventListener('click', e => {
     case 'dia': UI.dia = addDias(UI.dia, +v); break;
     case 'marcar': marcar(b.dataset.d, v); break;
     case 'trocar': abrirPratos(b.dataset.d, b.dataset.s); return;
+    case 'diaementa': {
+      const d = new Set(Array.isArray(S.perfil.diasEmenta) ? S.perfil.diasEmenta : [0, 1, 2, 3, 4, 5, 6]), i = +v;
+      d.has(i) ? d.delete(i) : d.add(i); S.perfil.diasEmenta = [...d].sort(); save(); break;
+    }
     case 'wznext': {
       const err = validaWizard(); UI.wmsg = err; if (err) break;
       if (UI.wiz === 2 && !(+UI.wd.alvo < +UI.wd.peso - 0.4)) UI.wiz = 4;
