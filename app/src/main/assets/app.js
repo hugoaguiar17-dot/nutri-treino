@@ -246,15 +246,16 @@ function refeicoesDia(data) {
   }
   const extras = Object.values(E);
   extras.forEach(e => e.dose = 1);
-  const alm = porId(pl.almoco), jan = porId(pl.jantar);
+  const sob = almocoSobras(data), alm = porId(sob || pl.almoco), jan = porId(pl.jantar);
+  const lAlm = sob ? 'Almoço · sobras do jantar de ontem' : 'Almoço', lJan = jantarParaAmanha(data) ? 'Jantar · faz a dobrar para o almoço de amanhã' : 'Jantar';
   const kExtras = extras.reduce((s, e) => s + nutri(e.item.ing).k, 0);
   const kMains = nutri(alm.ing).k + nutri(jan.ing).k + (S.perfil.sopa ? nutri(SOPA.ing).k : 0);
   const dose = clamp(Math.round((m.k - kExtras) / kMains * 20) / 20, 0.6, 2.2);
-  const main = (slot, label, item) => ({ slot, label, item, dose, main: true });
+  const main = (slot, label, item) => ({ slot, label, item, dose, main: true, sobras: slot === 'almoco' && !!sob, dobro: slot === 'jantar' && jantarParaAmanha(data) });
   let ordem;
-  if (tipo === 'descanso') ordem = [E.peq, E.mm, main('almoco', 'Almoço', alm), E.mt, main('jantar', 'Jantar', jan)];
-  else if (tarde) ordem = [E.peq, E.mm, main('almoco', 'Almoço', alm), E.pre, { treino: tipo }, E.pos, main('jantar', 'Jantar', jan)];
-  else ordem = [E.peq, { treino: tipo }, E.pos, main('almoco', 'Almoço', alm), E.mt, main('jantar', 'Jantar', jan)];
+  if (tipo === 'descanso') ordem = [E.peq, E.mm, main('almoco', lAlm, alm), E.mt, main('jantar', lJan, jan)];
+  else if (tarde) ordem = [E.peq, E.mm, main('almoco', lAlm, alm), E.pre, { treino: tipo }, E.pos, main('jantar', lJan, jan)];
+  else ordem = [E.peq, { treino: tipo }, E.pos, main('almoco', lAlm, alm), E.mt, main('jantar', lJan, jan)];
   ordem = ordem.filter(Boolean);
   let tot = { k: 0, p: 0, c: 0, f: 0 };
   for (const o of ordem) if (o.item) { const n = nutri(o.item.ing, o.dose); for (const k in tot) tot[k] += n[k]; }
@@ -501,6 +502,11 @@ function sugestao(tid, ei) {
 function temEmentaDia(i) { const d = S.perfil.diasEmenta; return !Array.isArray(d) || d.includes(i); }
 function temEmenta(data) { const d = S.perfil.diasEmenta; return !Array.isArray(d) || d.includes(parse(data).getDay()); }
 
+// O jantar de um dia é o almoço do dia seguinte (quando os dois dias têm ementa)
+function almocoSobras(data) { const ant = addDias(data, -1); return temEmenta(ant) && temEmenta(data) ? planoDia(ant).jantar : null; }
+function almocoId(data) { return almocoSobras(data) || planoDia(data).almoco; }
+function jantarParaAmanha(data) { return temEmenta(data) && temEmenta(addDias(data, 1)); }
+
 // ---------- Lista de compras ----------
 function compras(wk) {
   const sem = semana(wk), F = dosesFamilia(), tot = {};
@@ -511,7 +517,7 @@ function compras(wk) {
     const r = perfilCompleto() ? refeicoesDia(data) : null;
     const dH = r ? r.dose : 1.1;
     const pl = sem.d[i];
-    add(porId(pl.almoco).ing, dH + F);
+    add(porId(almocoId(data)).ing, dH + F);
     add(porId(pl.jantar).ing, dH + F);
     if (S.perfil.sopa) add(SOPA.ing, dH + F);
     if (r) for (const o of r.ordem) if (o.item && !o.main) add(o.item.ing, 1);
@@ -670,22 +676,29 @@ function avisoPerfil() {
 function itemHtml(o, data) {
   const n = nutri(o.item.ing, o.dose);
   const F = dosesFamilia();
-  let quem = '';
+  let quem = '', mult = o.dose, ingTit = o.item.prep ? 'Ingredientes e preparação (a tua dose)' : 'Ingredientes (a tua dose)';
   if (o.main) {
     quem = `<div class="muted">Tu: <b>${fmt(o.dose, 2)} doses</b> · ${fmt(n.k)} kcal · ${fmt(n.p)} g prot.`;
-    if (S.familia.length) quem += `<br>Família: cozinhar ${fmt(o.dose + F, 1)} doses no total (${S.familia.length + 1} pessoas)`;
+    const hojeD = o.dose + F;
+    if (o.sobras) quem += `<br>♻️ Já foi cozinhado ontem ao jantar: aquece ${fmt(hojeD, 1)} doses${S.familia.length ? ` (${S.familia.length + 1} pessoas)` : ''}.`;
+    else if (o.dobro) {
+      const am = perfilCompleto() ? refeicoesDia(addDias(data, 1)).dose + F : hojeD;
+      mult = hojeD + am;
+      quem += `<br>🍲 Cozinha <b>${fmt(mult, 1)} doses</b>: ${fmt(hojeD, 1)} para hoje + ${fmt(am, 1)} para o almoço de amanhã.`;
+    } else if (S.familia.length) { mult = hojeD; quem += `<br>Família: cozinhar ${fmt(hojeD, 1)} doses no total (${S.familia.length + 1} pessoas)`; }
+    if (mult !== o.dose) ingTit = `Ingredientes para cozinhar (${fmt(mult, 1)} doses)${o.item.prep ? ' e preparação' : ''}`;
     quem += '</div>';
   } else quem = `<div class="muted">${fmt(n.k)} kcal · ${fmt(n.p)} g prot.</div>`;
   const ings = Object.entries(o.item.ing).map(([k, g]) => {
-    const i = ING[k], gg = g * o.dose;
+    const i = ING[k], gg = g * mult;
     const q = i.u ? `${fmt(gg / i.u, gg / i.u % 1 ? 1 : 0)} ${i.un}` : `${Math.round(gg / 5) * 5} ${i.ml ? 'ml' : 'g'}`;
     return `<li>${esc(i.n)}: ${q}</li>`;
   }).join('');
   if (o.item.proprio) { const dc = dicasPeq(); if (dc.length && !/Bom pequeno/.test(dc[0])) quem += `<div class="note" style="margin-top:6px">💡 ${esc(dc[0])}</div>`; }
   return `<div class="meal"><div class="row between"><span class="slot">${o.label}</span>
-    ${o.item.proprio ? `<button class="btn sm" data-act="editpeq">✎ Editar</button>` : `<button class="btn sm" data-act="trocar" data-d="${data}" data-s="${o.slot}">⇄ Trocar</button>`}</div>
+    ${o.item.proprio ? `<button class="btn sm" data-act="editpeq">✎ Editar</button>` : o.sobras ? '' : `<button class="btn sm" data-act="trocar" data-d="${data}" data-s="${o.slot}">⇄ Trocar</button>`}</div>
     <div class="name">${esc(o.item.n)}</div>${quem}
-    <details><summary>Ingredientes${o.item.prep ? ' e preparação' : ''} (a tua dose)</summary><ul class="ing">${ings}</ul>${o.item.prep ? `<div class="small">${esc(o.item.prep)}</div>` : ''}</details></div>`;
+    ${o.sobras ? '' : `<details><summary>${ingTit}</summary><ul class="ing">${ings}</ul>${o.item.prep ? `<div class="small">${esc(o.item.prep)}</div>` : ''}</details>`}</div>`;
 }
 
 function vHoje() {
@@ -766,11 +779,12 @@ function vRefeicoes() {
       const data = addDias(wk, i), pl = sem.d[i], tp = tipoPlaneado(data);
       if (!temEmenta(data)) { h += `<div class="day ${data === hoje() ? 'today' : ''}"><div class="row between"><span class="dname">${DIAS_NOME[parse(data).getDay()]}</span><span class="muted">${TIPO_ICO[tp]} ${TIPO_TXT[tp]}</span></div><div class="small muted">Sem ementa: comes livremente</div></div>`; continue; }
       h += `<div class="day ${data === hoje() ? 'today' : ''}"><div class="row between"><span class="dname">${DIAS_NOME[parse(data).getDay()]}</span><span class="muted">${TIPO_ICO[tp]} ${TIPO_TXT[tp]}</span></div>
-        <div class="row between"><span class="small"><span class="muted">Almoço:</span> ${esc(porId(pl.almoco).n)}</span><button class="btn sm" data-act="trocar" data-d="${data}" data-s="almoco">⇄</button></div>
-        <div class="row between"><span class="small"><span class="muted">Jantar:</span> ${esc(porId(pl.jantar).n)}</span><button class="btn sm" data-act="trocar" data-d="${data}" data-s="jantar">⇄</button></div></div>`;
+        ${almocoSobras(data) ? `<div class="row between" style="min-height:34px"><span class="small"><span class="muted">Almoço:</span> ♻️ sobras de ontem (${esc(porId(almocoSobras(data)).n)})</span></div>`
+          : `<div class="row between"><span class="small"><span class="muted">Almoço:</span> ${esc(porId(pl.almoco).n)}</span><button class="btn sm" data-act="trocar" data-d="${data}" data-s="almoco">⇄</button></div>`}
+        <div class="row between"><span class="small"><span class="muted">Jantar:</span> ${esc(porId(pl.jantar).n)}${jantarParaAmanha(data) ? ' <span class="muted">· a dobrar 🍲</span>' : ''}</span><button class="btn sm" data-act="trocar" data-d="${data}" data-s="jantar">⇄</button></div></div>`;
     }
     h += `</div><button class="btn full" data-act="novasemana" data-v="${wk}">🎲 Gerar outra ementa para esta semana</button>
-      <p class="muted">Peixe e carne alternam, com pratos de leguminosas a meio. Toca em ⇄ para ver pratos alternativos. As tuas porções ajustam-se ao treino de cada dia; a família come doses normais.</p>`;
+      <p class="muted">O jantar faz-se a dobrar e é o almoço do dia seguinte (♻️). Peixe e carne alternam, com pratos de leguminosas a meio. Toca em ⇄ para ver pratos alternativos. As tuas porções ajustam-se ao treino de cada dia; a família come doses normais.</p>`;
   } else {
     const L = compras(wk), chk = S.compras[wk] || {};
     const pessoas = S.familia.length + 1;

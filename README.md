@@ -13,6 +13,7 @@ App Android pessoal que junta nutricionista e personal trainer.
 - Doses calculadas para cada pessoa da família pela idade; as tuas porções ajustam-se ao treino de cada dia
 - Pequeno-almoço e lanches pré/pós-treino só para ti
 - Metas diárias de calorias, proteína, hidratos e gordura: mais altas em dias de ginásio e futebol, mais baixas em dias de descanso ou quando marcas "Não fiz"
+- O jantar faz-se a dobrar e é o almoço do dia seguinte (quantidades para cozinhar e lista de compras já contam com isso)
 - Dias com ementa configuráveis no Perfil (por defeito segunda a quinta); nos outros dias não há sugestões nem compras
 - Lista de compras semanal por secção do supermercado, com partilha (WhatsApp, etc.)
 - Exclusões: peixe, marisco, porco, carne, lactose, glúten, ovo, frutos secos
