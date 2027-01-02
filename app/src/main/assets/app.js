@@ -173,6 +173,8 @@ function abrirPratos(data, slot) {
   let h = `<div class="sheet" data-act="fechar"><div class="sheetc"><div class="row between"><h2 style="margin:0">Trocar ${nome}</h2><button class="icon" data-act="fechar">✕</button></div>
     <p class="muted">${bonito(data)} · agora: <b>${esc(atual.n)}</b></p>
     <p class="muted"><b>Só neste dia</b> troca apenas esta refeição. <b>Sempre</b> é para pratos de que não gostam: sai das ementas e é trocado nas semanas já planeadas. A lista de compras atualiza sozinha.</p>`;
+  h += `<div class="alt"><div style="flex:1"><div class="name">🍴 Troca livre</div><div class="muted">Comes outra coisa nesta refeição (fora, take-away, o que houver). Registas o que comeste e eu faço as contas.${slot === 'jantar' && jantarParaAmanha(data) ? ' O almoço de amanhã deixa de ser sobras e passa a ser um prato do plano.' : ''}</div>
+    <button class="btn sm" style="margin-top:6px" data-act="pratolivre" data-d="${data}" data-s="${slot}">Troca livre (só neste dia)</button></div></div>`;
   if (!sug.length) h += `<p class="muted">Não há alternativas com as restrições atuais.</p>`;
   sug.forEach((o, i) => {
     const x = o.x, n = nutri(x.ing);
@@ -245,24 +247,43 @@ function refeicoesDia(data) {
     E.mt = { slot: 'mt', label: 'Meio da tarde', item: porId(pl.mt) };
   }
   const extras = Object.values(E);
-  extras.forEach(e => e.dose = 1);
-  const sob = almocoSobras(data), alm = porId(sob || pl.almoco), jan = porId(pl.jantar);
-  const lAlm = sob === 'livre' ? 'Almoço · sobras de domingo' : sob ? 'Almoço · sobras do jantar de ontem' : 'Almoço', lJan = jantarParaAmanha(data) ? 'Jantar · faz a dobrar para o almoço de amanhã' : 'Jantar';
-  const kExtras = extras.reduce((s, e) => s + nutri(e.item.ing).k, 0);
-  // almoço de sobras de domingo sem receita: reserva ~42 % do que sobra para ele
-  const kLivre = alm.livre ? Math.round((m.k - kExtras) * 0.42 / 10) * 10 : 0;
-  const kMains = nutri(alm.ing).k + nutri(jan.ing).k + (S.perfil.sopa ? nutri(SOPA.ing).k : 0);
-  const dose = clamp(Math.round((m.k - kExtras - kLivre) / kMains * 20) / 20, 0.6, 2.2);
-  const main = (slot, label, item) => ({ slot, label, item, dose, main: true, kLivre: item.livre ? kLivre : 0, sobras: slot === 'almoco' && !!sob, dobro: slot === 'jantar' && jantarParaAmanha(data) });
+  // troca livre: a refeição passa a ser o que registares (ou uma estimativa enquanto não registas)
+  for (const e of extras) {
+    e.dose = 1;
+    if (isLivre(data, e.slot)) { const c = comidoSlot(data, e.slot); e.est = c.k || nutri(e.item.ing).k; e.livre = true; e.comido = c; e.item = ITEM_LIVRE; }
+  }
+  const sob = almocoSobras(data);
+  const almLivre = sob === 'livre' || isLivre(data, 'almoco'), janLivre = isLivre(data, 'jantar');
+  const alm = almLivre ? ITEM_LIVRE : porId(sob || pl.almoco), jan = janLivre ? ITEM_LIVRE : porId(pl.jantar);
+  const lAlm = sob === 'livre' ? 'Almoço · sobras de domingo' : almLivre ? 'Almoço · troca livre' : sob ? 'Almoço · sobras do jantar de ontem' : 'Almoço';
+  const lJan = janLivre ? 'Jantar · troca livre' : jantarParaAmanha(data) ? 'Jantar · faz a dobrar para o almoço de amanhã' : 'Jantar';
+  const kExtras = extras.reduce((s, e) => s + (e.livre ? e.est : nutri(e.item.ing).k), 0);
+  const base = m.k - kExtras;
+  const reserva = Math.round(base * 0.42 / 10) * 10; // o que se aponta para uma refeição principal livre
+  const cA = almLivre ? comidoSlot(data, 'almoco') : null, cJ = janLivre ? comidoSlot(data, 'jantar') : null;
+  const kA = almLivre ? (cA.k || reserva) : 0, kJ = janLivre ? (cJ.k || reserva) : 0;
+  const sopaOn = S.perfil.sopa && !janLivre;
+  const kMainsPlan = (almLivre ? 0 : nutri(alm.ing).k) + (janLivre ? 0 : nutri(jan.ing).k) + (sopaOn ? nutri(SOPA.ing).k : 0);
+  const dose = kMainsPlan > 0 ? clamp(Math.round((base - kA - kJ) / kMainsPlan * 20) / 20, 0.6, 2.2) : 1;
+  const main = (slot, label, item) => {
+    const lv = slot === 'almoco' ? almLivre : janLivre;
+    return { slot, label, item, dose, main: true, livre: lv, auto: slot === 'almoco' && sob === 'livre', kAlvo: reserva, comido: slot === 'almoco' ? cA : cJ,
+      sobras: slot === 'almoco' && !!sob && sob !== 'livre', dobro: slot === 'jantar' && !janLivre && jantarParaAmanha(data) };
+  };
   let ordem;
   if (tipo === 'descanso') ordem = [E.peq, E.mm, main('almoco', lAlm, alm), E.mt, main('jantar', lJan, jan)];
   else if (tarde) ordem = [E.peq, E.mm, main('almoco', lAlm, alm), E.pre, { treino: tipo }, E.pos, main('jantar', lJan, jan)];
   else ordem = [E.peq, { treino: tipo }, E.pos, main('almoco', lAlm, alm), E.mt, main('jantar', lJan, jan)];
   ordem = ordem.filter(Boolean);
-  let tot = { k: kLivre, p: kLivre * 0.25 / 4, c: kLivre * 0.45 / 4, f: kLivre * 0.3 / 9 };
-  for (const o of ordem) if (o.item) { const n = nutri(o.item.ing, o.dose); for (const k in tot) tot[k] += n[k]; }
-  if (S.perfil.sopa) { const n = nutri(SOPA.ing, dose); for (const k in tot) tot[k] += n[k]; }
-  return { tipo, metas: m, ordem, dose, tot };
+  let tot = { k: 0, p: 0, c: 0, f: 0 };
+  const junta = (k, p) => { tot.k += k; tot.p += p; tot.c += k * 0.45 / 4; tot.f += k * 0.3 / 9; };
+  for (const o of ordem) {
+    if (!o.item) continue;
+    if (o.livre) { const c = o.comido || { k: 0, p: 0 }; if (c.k) junta(c.k, c.p); else { const k = o.main ? o.kAlvo : o.est; junta(k, k * 0.25 / 4); } continue; }
+    const n = nutri(o.item.ing, o.dose); for (const k in tot) tot[k] += n[k];
+  }
+  if (sopaOn) { const n = nutri(SOPA.ing, dose); for (const k in tot) tot[k] += n[k]; }
+  return { tipo, metas: m, ordem, dose, tot, sopaOn };
 }
 
 // Dicas sobre o pequeno-almoço habitual
@@ -507,14 +528,21 @@ function temEmenta(data) { const d = S.perfil.diasEmenta; return !Array.isArray(
 // O jantar de um dia é o almoço do dia seguinte (quando os dois dias têm ementa)
 // Segunda ao almoço são sempre as sobras de domingo: do jantar planeado, ou 'livre' se domingo não tem ementa
 const LIVRE = { id: 'livre', n: 'Sobras de domingo', ing: {}, livre: true };
+const ITEM_LIVRE = { id: 'livre', n: 'Refeição livre', ing: {}, livre: true };
+function isLivre(data, slot) { const d = planoDia(data); return !!(d.livre && d.livre[slot]); }
+function setLivre(data, slot, on) { const d = planoDia(data); d.livre = d.livre || {}; if (on) d.livre[slot] = true; else delete d.livre[slot]; save(); }
+function comidoSlot(data, slot) {
+  const l = ((S.dias[data] || {}).comi || []).filter(x => x.r === slot);
+  return { l, k: l.reduce((s, x) => s + x.k * x.q, 0), p: l.reduce((s, x) => s + x.p * x.q, 0) };
+}
 function almocoSobras(data) {
   const ant = addDias(data, -1);
-  if (!temEmenta(data)) return null;
-  if (temEmenta(ant)) return planoDia(ant).jantar;
+  if (!temEmenta(data) || isLivre(data, 'almoco')) return null;
+  if (temEmenta(ant)) return isLivre(ant, 'jantar') ? null : planoDia(ant).jantar;
   return parse(data).getDay() === 1 ? 'livre' : null;
 }
 function almocoId(data) { return almocoSobras(data) || planoDia(data).almoco; }
-function jantarParaAmanha(data) { return temEmenta(data) && temEmenta(addDias(data, 1)); }
+function jantarParaAmanha(data) { const am = addDias(data, 1); return temEmenta(data) && temEmenta(am) && !isLivre(data, 'jantar') && !isLivre(am, 'almoco'); }
 
 // ---------- Lista de compras ----------
 function compras(wk) {
@@ -526,12 +554,15 @@ function compras(wk) {
     const r = perfilCompleto() ? refeicoesDia(data) : null;
     const dH = r ? r.dose : 1.1;
     const pl = sem.d[i];
-    if (!almocoSobras(data)) add(porId(pl.almoco).ing, dH + F, foraDaLista(data, 'almoco')); // as sobras já foram compradas no dia em que se cozinhou
-    let fJ = dH + F;
-    if (jantarParaAmanha(data)) fJ += (perfilCompleto() ? refeicoesDia(addDias(data, 1)).dose : 1.1) + F;
-    add(porId(pl.jantar).ing, fJ, foraDaLista(data, 'jantar'));
-    if (S.perfil.sopa) add(SOPA.ing, dH + F, foraDaLista(data, 'sopa'));
-    if (r) for (const o of r.ordem) if (o.item && !o.main) add(o.item.ing, 1);
+    const aSob = almocoSobras(data), pMon = parse(data).getDay() === 1 && !temEmenta(addDias(data, -1));
+    if (!aSob && !pMon && !isLivre(data, 'almoco')) add(porId(pl.almoco).ing, dH + F, foraDaLista(data, 'almoco')); // as sobras já foram compradas no dia em que se cozinhou
+    if (!isLivre(data, 'jantar')) {
+      let fJ = dH + F;
+      if (jantarParaAmanha(data)) fJ += (perfilCompleto() ? refeicoesDia(addDias(data, 1)).dose : 1.1) + F;
+      add(porId(pl.jantar).ing, fJ, foraDaLista(data, 'jantar'));
+      if (S.perfil.sopa) add(SOPA.ing, dH + F, foraDaLista(data, 'sopa'));
+    }
+    if (r) for (const o of r.ordem) if (o.item && !o.main && !o.livre) add(o.item.ing, 1);
   }
   const sec = {};
   for (const [k, g] of Object.entries(tot)) {
@@ -763,7 +794,8 @@ function resultadosComi(q) {
 function abrirComi(data, ref) {
   fecharTrocas();
   UI.comi = { data, ref };
-  const nome = REFS.find(r => r[0] === ref)[1];
+  const SN = { almoco: 'Almoço', jantar: 'Jantar', peq: 'Pequeno-almoço', mm: 'Meio da manhã', mt: 'Meio da tarde', pre: 'Lanche', pos: 'Pós-treino' };
+  const nome = (REFS.find(r => r[0] === ref) || [0, SN[ref] || 'Refeição'])[1];
   const h = `<div class="sheet" data-act="fechar"><div class="sheetc"><div class="row between"><h2 style="margin:0">Adicionar ao ${esc(nome.toLowerCase())}</h2><button class="icon" data-act="fechar">✕</button></div>
     <p class="muted">Procura o que comeste e escolhe a quantidade (½, 1, 1½ ou 2 porções).</p>
     <input id="comiq" data-act="comisearch" placeholder="Procurar: francesinha, pizza, cerveja…" autocomplete="off">
@@ -804,8 +836,15 @@ function cartaoComi(data, m) {
 }
 
 function itemHtml(o, data) {
-  if (o.item.livre) return `<div class="meal"><span class="slot">${o.label}</span><div class="name">♻️ O que sobrou de domingo</div>
-    <div class="muted">Aponta para cerca de <b>${fmt(o.kLivre)} kcal</b>: metade do prato com legumes, um quarto com proteína e um quarto com arroz, massa ou batata.</div></div>`;
+  if (o.livre) {
+    const c = o.comido || { l: [], k: 0 }, todos = (S.dias[data] || {}).comi || [];
+    const alvo = o.main ? o.kAlvo : o.est;
+    let h = `<div class="meal livre"><div class="row between"><span class="slot">${o.label}</span>${o.auto ? '' : `<button class="btn sm" data-act="deslivre" data-d="${data}" data-s="${o.slot}">↩ Voltar ao plano</button>`}</div>
+      <div class="name">${o.auto ? '♻️ O que sobrou de domingo' : '🍴 Troca livre'}${c.k ? ` · ${fmt(c.k)} kcal` : ''}</div>`;
+    h += c.l.map(x => { const i = todos.indexOf(x); return `<div class="row between small" style="padding:3px 0"><span>${x.q !== 1 ? `${x.q === 0.5 ? '½' : x.q === 1.5 ? '1½' : fmt(x.q, x.q % 1 ? 1 : 0)} × ` : ''}${esc(x.n)}</span><span class="row" style="gap:2px"><span class="muted">${fmt(x.k * x.q)} kcal</span><button class="icon" data-act="comidel" data-d="${data}" data-i="${i}">✕</button></span></div>`; }).join('');
+    if (!c.k) h += `<div class="muted">Regista o que comeste. Até lá conto com cerca de <b>${fmt(alvo)} kcal</b>${o.main ? ' (metade do prato legumes, ¼ proteína, ¼ hidratos)' : ''}.</div>`;
+    return h + `<button class="btn sm" style="margin-top:6px" data-act="comiadd" data-d="${data}" data-v="${o.slot}">+ Adicionar o que comi</button></div>`;
+  }
   const n = nutri(o.item.ing, o.dose);
   const F = dosesFamilia();
   let quem = '', mult = o.dose, ingTit = o.item.prep ? 'Ingredientes e preparação (a tua dose)' : 'Ingredientes (a tua dose)';
@@ -828,7 +867,7 @@ function itemHtml(o, data) {
   }).join('');
   if (o.item.proprio) { const dc = dicasPeq(); if (dc.length && !/Bom pequeno/.test(dc[0])) quem += `<div class="note" style="margin-top:6px">💡 ${esc(dc[0])}</div>`; }
   return `<div class="meal"><div class="row between"><span class="slot">${o.label}</span>
-    ${o.item.proprio ? `<button class="btn sm" data-act="editpeq">✎ Editar</button>` : o.sobras ? '' : `<button class="btn sm" data-act="trocar" data-d="${data}" data-s="${o.slot}">⇄ Trocar</button>`}</div>
+    ${o.item.proprio ? `<button class="btn sm" data-act="editpeq">✎ Editar</button>` : o.sobras ? `<button class="btn sm" data-act="pratolivre" data-d="${data}" data-s="almoco">🍴 Troca livre</button>` : `<button class="btn sm" data-act="trocar" data-d="${data}" data-s="${o.slot}">⇄ Trocar</button>`}</div>
     ${o.main ? `<div class="name link" data-act="receita" data-d="${data}" data-s="${o.slot}">${esc(o.item.n)} <span class="chev">›</span></div>` : `<div class="name">${esc(o.item.n)}</div>`}${quem}
     ${o.main ? `<button class="btn sm" style="margin-top:6px" data-act="receita" data-d="${data}" data-s="${o.slot}">📖 Ver receita</button>`
       : `<details><summary>${ingTit}</summary><ul class="ing">${ings}</ul></details>`}</div>`;
@@ -883,7 +922,7 @@ function vHoje() {
     if (o.treino) h += `<div class="trainmark">${TIPO_ICO[o.treino]} ${o.treino === 'futebol' ? 'Futebol (1 h)' : o.treino === 'cardio' ? 'Cardio' : 'Ginásio (40 min)'}</div>`;
     else h += itemHtml(o, data);
   }
-  if (S.perfil.sopa) h += `<div class="muted link" style="margin-top:6px" data-act="receita" data-d="${data}" data-s="sopa">🥣 Sopa de legumes ao jantar para todos (incluída nas contas) <span class="chev">›</span></div>`;
+  if (R.sopaOn) h += `<div class="muted link" style="margin-top:6px" data-act="receita" data-d="${data}" data-s="sopa">🥣 Sopa de legumes ao jantar para todos (incluída nas contas) <span class="chev">›</span></div>`;
   h += `</div>`;
   }
 
@@ -909,9 +948,9 @@ function vRefeicoes() {
       const data = addDias(wk, i), pl = sem.d[i], tp = tipoPlaneado(data);
       if (!temEmenta(data)) { h += `<div class="day ${data === hoje() ? 'today' : ''}"><div class="row between"><span class="dname">${DIAS_NOME[parse(data).getDay()]}</span><span class="muted">${TIPO_ICO[tp]} ${TIPO_TXT[tp]}</span></div><div class="small muted">Sem ementa: comes livremente</div></div>`; continue; }
       h += `<div class="day ${data === hoje() ? 'today' : ''}"><div class="row between"><span class="dname">${DIAS_NOME[parse(data).getDay()]}</span><span class="muted">${TIPO_ICO[tp]} ${TIPO_TXT[tp]}</span></div>
-        ${almocoSobras(data) ? `<div class="row between" style="min-height:34px"><span class="small ${almocoSobras(data) === 'livre' ? '' : 'link'}" ${almocoSobras(data) === 'livre' ? '' : `data-act="receita" data-d="${data}" data-s="almoco"`}><span class="muted">Almoço:</span> ♻️ ${almocoSobras(data) === 'livre' ? 'sobras de domingo' : `sobras de ontem (${esc(porId(almocoSobras(data)).n)})`}</span></div>`
+        ${isLivre(data, 'almoco') ? `<div class="row between" style="min-height:34px"><span class="small"><span class="muted">Almoço:</span> 🍴 troca livre</span></div>` : almocoSobras(data) ? `<div class="row between" style="min-height:34px"><span class="small ${almocoSobras(data) === 'livre' ? '' : 'link'}" ${almocoSobras(data) === 'livre' ? '' : `data-act="receita" data-d="${data}" data-s="almoco"`}><span class="muted">Almoço:</span> ♻️ ${almocoSobras(data) === 'livre' ? 'sobras de domingo' : `sobras de ontem (${esc(porId(almocoSobras(data)).n)})`}</span></div>`
           : `<div class="row between"><span class="small link" data-act="receita" data-d="${data}" data-s="almoco"><span class="muted">Almoço:</span> ${esc(porId(pl.almoco).n)}</span><button class="btn sm" data-act="trocar" data-d="${data}" data-s="almoco">⇄</button></div>`}
-        <div class="row between"><span class="small link" data-act="receita" data-d="${data}" data-s="jantar"><span class="muted">Jantar:</span> ${esc(porId(pl.jantar).n)}${jantarParaAmanha(data) ? ' <span class="muted">· a dobrar 🍲</span>' : ''}</span><button class="btn sm" data-act="trocar" data-d="${data}" data-s="jantar">⇄</button></div></div>`;
+        ${isLivre(data, 'jantar') ? `<div class="row between" style="min-height:34px"><span class="small"><span class="muted">Jantar:</span> 🍴 troca livre</span></div></div>` : `<div class="row between"><span class="small link" data-act="receita" data-d="${data}" data-s="jantar"><span class="muted">Jantar:</span> ${esc(porId(pl.jantar).n)}${jantarParaAmanha(data) ? ' <span class="muted">· a dobrar 🍲</span>' : ''}</span><button class="btn sm" data-act="trocar" data-d="${data}" data-s="jantar">⇄</button></div></div>`}`;
     }
     h += `</div><button class="btn full" data-act="novasemana" data-v="${wk}">🎲 Gerar outra ementa para esta semana</button>
       <p class="muted">O jantar faz-se a dobrar e é o almoço do dia seguinte (♻️). Peixe e carne alternam, com pratos de leguminosas a meio. Toca em ⇄ para ver pratos alternativos. As tuas porções ajustam-se ao treino de cada dia; a família come doses normais.</p>`;
@@ -1107,6 +1146,8 @@ document.addEventListener('click', e => {
     case 'marcar': marcar(b.dataset.d, v); break;
     case 'trocar': abrirPratos(b.dataset.d, b.dataset.s); return;
     case 'receita': abrirReceita(b.dataset.d, b.dataset.s); return;
+    case 'pratolivre': setLivre(b.dataset.d, b.dataset.s, true); fecharTrocas(); toast('Troca livre · regista o que comeste'); break;
+    case 'deslivre': setLivre(b.dataset.d, b.dataset.s, false); toast('Voltou o prato do plano'); break;
     case 'ingtodos': {
       const it = b.dataset.s === 'sopa' ? SOPA : porId(b.dataset.s === 'almoco' ? almocoId(b.dataset.d) : planoDia(b.dataset.d)[b.dataset.s]);
       Object.keys(it.ing).forEach(k => setFora(b.dataset.d, b.dataset.s, k, v === '0'));
