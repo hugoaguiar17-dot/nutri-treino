@@ -684,6 +684,49 @@ function avisoPerfil() {
   <button class="btn pri full" data-act="tab" data-v="perfil">Preencher perfil</button></div>`;
 }
 
+function qtd(k, g) {
+  const i = ING[k];
+  if (i.u) { const u = g / i.u; return `${fmt(Math.max(0.5, Math.round(u * 2) / 2), u % 1 ? 1 : 0)} ${i.un}`; }
+  if (g >= 1000) return `${fmt(Math.round(g / 50) * 50 / 1000, 2)} ${i.ml ? 'L' : 'kg'}`;
+  return `${Math.max(5, Math.round(g / 5) * 5)} ${i.ml ? 'ml' : 'g'}`;
+}
+function abrirReceita(data, slot) {
+  fecharTrocas();
+  const F = dosesFamilia();
+  let item, doses, linha = '', aviso = '', passos;
+  const R = perfilCompleto() && temEmenta(data) ? refeicoesDia(data) : null;
+  const doseH = R ? R.dose : 1.1;
+  if (slot === 'sopa') {
+    item = SOPA; passos = PASSOS_SOPA;
+    doses = doseH + F; linha = `${fmt(doses, 1)} doses (${S.familia.length + 1} ${S.familia.length ? 'pessoas' : 'pessoa'})`;
+  } else {
+    const id = slot === 'almoco' ? almocoId(data) : planoDia(data)[slot];
+    if (id === 'livre') return;
+    item = porId(id); passos = PASSOS[item.id];
+    const sob = slot === 'almoco' && almocoSobras(data);
+    const hojeD = doseH + F;
+    if (sob) {
+      doses = hojeD; linha = `${fmt(hojeD, 1)} doses para aquecer`;
+      aviso = `♻️ Este almoço já foi cozinhado ontem ao jantar. Aquece no micro-ondas 2–3 min (mexe a meio) ou num tacho em lume brando com um pouco de água. A receita fica abaixo só para referência.`;
+    } else if (slot === 'jantar' && jantarParaAmanha(data)) {
+      const am = perfilCompleto() ? refeicoesDia(addDias(data, 1)).dose + F : hojeD;
+      doses = hojeD + am; linha = `${fmt(doses, 1)} doses: ${fmt(hojeD, 1)} para hoje + ${fmt(am, 1)} para o almoço de amanhã`;
+    } else { doses = hojeD; linha = `${fmt(doses, 1)} doses (${S.familia.length + 1} ${S.familia.length ? 'pessoas' : 'pessoa'})`; }
+  }
+  const n1 = nutri(item.ing);
+  const tempo = passos ? passos.t : null;
+  const ings = Object.entries(item.ing).map(([k, g]) => `<li><span>${esc(ING[k].n)}</span><b>${qtd(k, g * doses)}</b></li>`).join('');
+  const lista = passos ? passos.p : (item.prep ? [item.prep] : []);
+  const h = `<div class="sheet" data-act="fechar"><div class="sheetc receita"><div class="row between" style="align-items:flex-start"><h2 style="margin:0">${esc(item.n)}</h2><button class="icon" data-act="fechar">✕</button></div>
+    <div class="row wrap" style="margin:8px 0">${tempo ? `<span class="pill grey">⏱ ${tempo} min</span>` : ''}<span class="pill">🍲 ${linha}</span></div>
+    ${aviso ? `<div class="note">${aviso}</div>` : ''}
+    <h3>Ingredientes</h3><ul class="ingr">${ings}<li class="muted"><span>Sal, pimenta, ervas e especiarias</span><b>q.b.</b></li></ul>
+    <h3>Preparação</h3><ol class="passos">${lista.map(p => `<li>${esc(p)}</li>`).join('')}</ol>
+    <div class="muted" style="margin-top:10px">Por dose de adulto: ${fmt(n1.k)} kcal · ${fmt(n1.p)} g proteína · ${fmt(n1.c)} g hidratos · ${fmt(n1.f)} g gordura${R && slot !== 'sopa' ? `. A tua porção hoje: ${fmt(R.dose, 2)} doses.` : ''}</div>
+    <button class="btn pri full" style="margin-top:12px" data-act="fechar">Fechar</button></div></div>`;
+  const w = document.createElement('div'); w.id = 'sheetwrap'; w.innerHTML = h; document.body.appendChild(w);
+}
+
 function itemHtml(o, data) {
   if (o.item.livre) return `<div class="meal"><span class="slot">${o.label}</span><div class="name">♻️ O que sobrou de domingo</div>
     <div class="muted">Aponta para cerca de <b>${fmt(o.kLivre)} kcal</b>: metade do prato com legumes, um quarto com proteína e um quarto com arroz, massa ou batata.</div></div>`;
@@ -710,8 +753,9 @@ function itemHtml(o, data) {
   if (o.item.proprio) { const dc = dicasPeq(); if (dc.length && !/Bom pequeno/.test(dc[0])) quem += `<div class="note" style="margin-top:6px">💡 ${esc(dc[0])}</div>`; }
   return `<div class="meal"><div class="row between"><span class="slot">${o.label}</span>
     ${o.item.proprio ? `<button class="btn sm" data-act="editpeq">✎ Editar</button>` : o.sobras ? '' : `<button class="btn sm" data-act="trocar" data-d="${data}" data-s="${o.slot}">⇄ Trocar</button>`}</div>
-    <div class="name">${esc(o.item.n)}</div>${quem}
-    ${o.sobras ? '' : `<details><summary>${ingTit}</summary><ul class="ing">${ings}</ul>${o.item.prep ? `<div class="small">${esc(o.item.prep)}</div>` : ''}</details>`}</div>`;
+    ${o.main ? `<div class="name link" data-act="receita" data-d="${data}" data-s="${o.slot}">${esc(o.item.n)} <span class="chev">›</span></div>` : `<div class="name">${esc(o.item.n)}</div>`}${quem}
+    ${o.main ? `<button class="btn sm" style="margin-top:6px" data-act="receita" data-d="${data}" data-s="${o.slot}">📖 Ver receita</button>`
+      : `<details><summary>${ingTit}</summary><ul class="ing">${ings}</ul></details>`}</div>`;
 }
 
 function vHoje() {
@@ -766,7 +810,7 @@ function vHoje() {
     if (o.treino) h += `<div class="trainmark">${TIPO_ICO[o.treino]} ${o.treino === 'futebol' ? 'Futebol (1 h)' : o.treino === 'cardio' ? 'Cardio' : 'Ginásio (40 min)'}</div>`;
     else h += itemHtml(o, data);
   }
-  if (S.perfil.sopa) h += `<div class="muted" style="margin-top:6px">🥣 Sopa de legumes ao jantar para todos (incluída nas contas).</div>`;
+  if (S.perfil.sopa) h += `<div class="muted link" style="margin-top:6px" data-act="receita" data-d="${data}" data-s="sopa">🥣 Sopa de legumes ao jantar para todos (incluída nas contas) <span class="chev">›</span></div>`;
   h += `</div>`;
   }
 
@@ -792,9 +836,9 @@ function vRefeicoes() {
       const data = addDias(wk, i), pl = sem.d[i], tp = tipoPlaneado(data);
       if (!temEmenta(data)) { h += `<div class="day ${data === hoje() ? 'today' : ''}"><div class="row between"><span class="dname">${DIAS_NOME[parse(data).getDay()]}</span><span class="muted">${TIPO_ICO[tp]} ${TIPO_TXT[tp]}</span></div><div class="small muted">Sem ementa: comes livremente</div></div>`; continue; }
       h += `<div class="day ${data === hoje() ? 'today' : ''}"><div class="row between"><span class="dname">${DIAS_NOME[parse(data).getDay()]}</span><span class="muted">${TIPO_ICO[tp]} ${TIPO_TXT[tp]}</span></div>
-        ${almocoSobras(data) ? `<div class="row between" style="min-height:34px"><span class="small"><span class="muted">Almoço:</span> ♻️ ${almocoSobras(data) === 'livre' ? 'sobras de domingo' : `sobras de ontem (${esc(porId(almocoSobras(data)).n)})`}</span></div>`
-          : `<div class="row between"><span class="small"><span class="muted">Almoço:</span> ${esc(porId(pl.almoco).n)}</span><button class="btn sm" data-act="trocar" data-d="${data}" data-s="almoco">⇄</button></div>`}
-        <div class="row between"><span class="small"><span class="muted">Jantar:</span> ${esc(porId(pl.jantar).n)}${jantarParaAmanha(data) ? ' <span class="muted">· a dobrar 🍲</span>' : ''}</span><button class="btn sm" data-act="trocar" data-d="${data}" data-s="jantar">⇄</button></div></div>`;
+        ${almocoSobras(data) ? `<div class="row between" style="min-height:34px"><span class="small ${almocoSobras(data) === 'livre' ? '' : 'link'}" ${almocoSobras(data) === 'livre' ? '' : `data-act="receita" data-d="${data}" data-s="almoco"`}><span class="muted">Almoço:</span> ♻️ ${almocoSobras(data) === 'livre' ? 'sobras de domingo' : `sobras de ontem (${esc(porId(almocoSobras(data)).n)})`}</span></div>`
+          : `<div class="row between"><span class="small link" data-act="receita" data-d="${data}" data-s="almoco"><span class="muted">Almoço:</span> ${esc(porId(pl.almoco).n)}</span><button class="btn sm" data-act="trocar" data-d="${data}" data-s="almoco">⇄</button></div>`}
+        <div class="row between"><span class="small link" data-act="receita" data-d="${data}" data-s="jantar"><span class="muted">Jantar:</span> ${esc(porId(pl.jantar).n)}${jantarParaAmanha(data) ? ' <span class="muted">· a dobrar 🍲</span>' : ''}</span><button class="btn sm" data-act="trocar" data-d="${data}" data-s="jantar">⇄</button></div></div>`;
     }
     h += `</div><button class="btn full" data-act="novasemana" data-v="${wk}">🎲 Gerar outra ementa para esta semana</button>
       <p class="muted">O jantar faz-se a dobrar e é o almoço do dia seguinte (♻️). Peixe e carne alternam, com pratos de leguminosas a meio. Toca em ⇄ para ver pratos alternativos. As tuas porções ajustam-se ao treino de cada dia; a família come doses normais.</p>`;
@@ -989,6 +1033,7 @@ document.addEventListener('click', e => {
     case 'dia': UI.dia = addDias(UI.dia, +v); break;
     case 'marcar': marcar(b.dataset.d, v); break;
     case 'trocar': abrirPratos(b.dataset.d, b.dataset.s); return;
+    case 'receita': abrirReceita(b.dataset.d, b.dataset.s); return;
     case 'diaementa': {
       const d = new Set(Array.isArray(S.perfil.diasEmenta) ? S.perfil.diasEmenta : [0, 1, 2, 3, 4, 5, 6]), i = +v;
       d.has(i) ? d.delete(i) : d.add(i); S.perfil.diasEmenta = [...d].sort(); save(); break;

@@ -9,6 +9,7 @@ App Android pessoal que junta nutricionista e personal trainer.
 - Sugere lanches a meio da manhã e a meio da tarde dentro do orçamento de calorias, com dicas para o pequeno-almoço
 
 ## Alimentação (família toda)
+- Toca no nome de um prato para ver a receita completa: tempo, ingredientes nas quantidades a cozinhar e passos numerados
 - Ementa semanal de almoços e jantares portugueses (peixe e carne alternados, leguminosas a meio da semana), com botão ⇄ que sugere pratos alternativos (o recomendado primeiro): só nesse dia ou para sempre (pratos de que não gostam, repostos no Perfil); a lista de compras atualiza sozinha
 - Doses calculadas para cada pessoa da família pela idade; as tuas porções ajustam-se ao treino de cada dia
 - Pequeno-almoço e lanches pré/pós-treino só para ti
