@@ -386,3 +386,35 @@ const PASSOS = {
   r28: { t: 60, p: ['Coze as batatas descascadas 20 min. Escorre e esmaga com o leite quente e sal até fazer puré (sem manteiga).', 'Pica a cebola e rala a cenoura. Refoga no azeite 5 min.', 'Junta a carne picada até perder a cor, depois o tomate pelado. Apura 10 min.', 'Num pirex, põe metade do puré, a carne e cobre com o resto do puré.', 'Forno a 200 °C durante 20 min, até alourar por cima.'] },
 };
 const PASSOS_SOPA = { t: 40, p: ['Descasca e corta a batata, a cenoura, a abóbora e a cebola.', 'Coze tudo em água com sal (1 litro por cada 4 doses) durante 25 min.', 'Tritura com a varinha mágica.', 'Junta a couve em tirinhas e deixa mais 8 min.', 'Junta o azeite no fim, fora do lume.'] };
+
+// Comida do dia a dia, restaurantes e take-away (valores aproximados por porção) — para os dias sem ementa.
+const COMIDAS = [
+  // Pratos
+  ['Bitoque (bife, ovo, batata frita e arroz)', 950, 50], ['Francesinha com batatas fritas', 1600, 75], ['Francesinha (sem batatas)', 1100, 60],
+  ['Prego no pão', 550, 30], ['Bifana no pão', 450, 25], ['Frango assado (¼) com batatas fritas', 900, 50], ['Frango assado (¼) com salada', 450, 45],
+  ['Cozido à portuguesa (prato)', 1100, 60], ['Arroz de marisco (prato)', 650, 35], ['Arroz de pato (prato)', 750, 35], ['Bacalhau com natas (prato)', 750, 35],
+  ['Bacalhau à Gomes de Sá (prato)', 650, 35], ['Bacalhau assado com batatas a murro', 700, 45], ['Feijoada à transmontana (prato)', 900, 45], ['Lasanha de carne (prato)', 650, 35],
+  ['Esparguete à carbonara (prato)', 800, 30], ['Esparguete à bolonhesa (prato)', 650, 32], ['Pizza (1 fatia)', 280, 12], ['Pizza individual inteira', 1100, 45],
+  ['Hambúrguer simples (fast food)', 300, 15], ['Menu hambúrguer grande com batatas e refrigerante', 1200, 35], ['Hambúrguer gourmet com batatas', 1100, 45],
+  ['Sushi (8 peças)', 350, 14], ['Sushi (16 peças)', 700, 28], ['Kebab / shawarma no pão', 650, 35], ['Wrap de frango (take-away)', 500, 28],
+  ['Salada César com frango', 450, 35], ['Salada mista simples', 80, 2], ['Bife grelhado com salada', 450, 45], ['Bife grelhado com batatas fritas', 800, 48],
+  ['Peixe grelhado com batata cozida e legumes', 500, 40], ['Sardinhas assadas (5) com batata e salada', 650, 40], ['Churrasco misto (prato)', 1000, 60],
+  ['Febras com arroz e batata frita', 900, 40], ['Costeletas de porco com arroz', 750, 40], ['Polvo à lagareiro (prato)', 650, 40], ['Caldeirada de peixe (prato)', 500, 35],
+  ['Carne de porco à alentejana (prato)', 850, 45], ['Rojões com batatas (prato)', 900, 45], ['Tripas à moda do Porto (prato)', 700, 40], ['Alheira com ovo e batata frita', 950, 30],
+  ['Omelete de queijo e fiambre', 400, 28], ['Tosta mista', 330, 17], ['Cachorro quente', 350, 12], ['Empada de frango', 300, 10],
+  ['Batatas fritas (dose)', 350, 4], ['Arroz branco (dose)', 250, 5], ['Puré de batata (dose)', 200, 4],
+  // Sopas
+  ['Sopa de legumes (tigela)', 120, 3], ['Caldo verde (tigela)', 180, 7], ['Canja (tigela)', 150, 10], ['Sopa da pedra (tigela)', 350, 18],
+  // Pão, pastelaria e petiscos
+  ['Pão com manteiga', 210, 6], ['Pão simples', 150, 5], ['Croissant', 280, 6], ['Croissant com fiambre e queijo', 400, 17], ['Pastel de nata', 250, 4],
+  ['Bola de Berlim', 400, 6], ['Queque', 350, 5], ['Donut', 300, 4], ['Rissol / croquete (1)', 120, 4], ['Pastel de bacalhau (1)', 120, 6], ['Chamuça (1)', 150, 3],
+  ['Tremoços (tigela)', 120, 15], ['Amendoins (punhado)', 170, 7], ['Frutos secos (punhado)', 180, 6], ['Batatas fritas de pacote (pequeno)', 250, 3],
+  ['Chocolate (1 barra de 50 g)', 250, 3], ['Chocolate (tablete de 100 g)', 540, 7], ['Pipocas (balde pequeno)', 350, 5], ['Queijo (2 fatias)', 140, 10], ['Presunto (3 fatias)', 120, 12],
+  // Sobremesas
+  ['Bolo de chocolate (fatia)', 400, 5], ['Mousse de chocolate', 300, 5], ['Arroz doce', 250, 6], ['Pudim flan', 250, 6], ['Leite creme', 250, 6],
+  ['Gelado (2 bolas)', 250, 4], ['Salame de chocolate (fatia)', 350, 5], ['Bolo-rei (fatia)', 400, 6], ['Peça de fruta', 80, 1], ['Salada de fruta', 120, 1], ['Iogurte', 80, 5],
+  // Bebidas
+  ['Cerveja (imperial 20 cl)', 85, 1], ['Cerveja (garrafa 33 cl)', 140, 1], ['Vinho tinto ou branco (copo)', 125, 0], ['Sangria (copo)', 150, 0],
+  ['Refrigerante (lata 33 cl)', 140, 0], ['Refrigerante zero (lata)', 2, 0], ['Sumo natural (copo)', 110, 1], ['Sumo de pacote (copo)', 100, 0],
+  ['Café (sem açúcar)', 2, 0], ['Café com açúcar', 25, 0], ['Galão', 120, 6], ['Gin tónico', 180, 0], ['Whisky (dose)', 100, 0],
+].map(([n, k, p], i) => ({ id: 'c' + i, n, k, p }));

@@ -727,6 +727,70 @@ function abrirReceita(data, slot) {
   const w = document.createElement('div'); w.id = 'sheetwrap'; w.innerHTML = h; document.body.appendChild(w);
 }
 
+// ---------- Registo do que comi (dias sem ementa) ----------
+const REFS = [['peq', 'Pequeno-almoço'], ['alm', 'Almoço'], ['lan', 'Lanches'], ['jan', 'Jantar'], ['out', 'Bebidas e outros']];
+let CAT = null;
+function catalogo() {
+  if (CAT) return CAT;
+  const vistos = new Set(), out = [];
+  const add = (n, k, p, tag) => { const key = n.toLowerCase(); if (vistos.has(key)) return; vistos.add(key); out.push({ n, k: Math.round(k), p: Math.round(p), tag }); };
+  COMIDAS.forEach(c => add(c.n, c.k, c.p, ''));
+  RECEITAS.forEach(r => { const x = nutri(r.ing); add(r.n + ' (1 dose)', x.k, x.p, 'receita da app'); });
+  PEQ_ITENS.forEach(r => { const x = nutri(r.ing); if (x.k > 5) add(r.n, x.k, x.p, ''); });
+  Object.values(LANCHES).flat().forEach(r => { const x = nutri(r.ing); add(r.n, x.k, x.p, ''); });
+  return CAT = out;
+}
+const semAcento = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function resultadosComi(q) {
+  const C = catalogo(), w = semAcento(q).split(/\s+/).filter(Boolean);
+  const l = w.length ? C.map((c, i) => [c, i]).filter(([c]) => { const t = semAcento(c.n); return w.every(x => t.includes(x)); }) : C.map((c, i) => [c, i]).slice(0, 25);
+  if (!l.length) return '<p class="muted">Nada encontrado. Escreve-o à mão em baixo.</p>';
+  return l.slice(0, 40).map(([c, i]) => `<div class="cres"><div style="flex:1"><div class="small">${esc(c.n)}</div><div class="muted">${c.k} kcal · ${c.p} g prot.${c.tag ? ' · ' + c.tag : ''}</div></div>
+    <div class="qs">${[0.5, 1, 1.5, 2].map(q => `<button class="btn sm" data-act="comisel" data-i="${i}" data-q="${q}">${q === 0.5 ? '½' : q === 1.5 ? '1½' : q}</button>`).join('')}</div></div>`).join('');
+}
+function abrirComi(data, ref) {
+  fecharTrocas();
+  UI.comi = { data, ref };
+  const nome = REFS.find(r => r[0] === ref)[1];
+  const h = `<div class="sheet" data-act="fechar"><div class="sheetc"><div class="row between"><h2 style="margin:0">Adicionar ao ${esc(nome.toLowerCase())}</h2><button class="icon" data-act="fechar">✕</button></div>
+    <p class="muted">Procura o que comeste e escolhe a quantidade (½, 1, 1½ ou 2 porções).</p>
+    <input id="comiq" data-act="comisearch" placeholder="Procurar: francesinha, pizza, cerveja…" autocomplete="off">
+    <div id="comiok" class="muted" style="min-height:18px;margin-top:6px"></div>
+    <div id="comires">${resultadosComi('')}</div>
+    <h3>Não encontras? Escreve à mão</h3>
+    <input id="cmn" placeholder="O que comeste" style="margin-bottom:6px">
+    <div class="grid2"><input id="cmk" inputmode="numeric" placeholder="kcal (aprox.)"><input id="cmp" inputmode="numeric" placeholder="proteína g (opcional)"></div>
+    <button class="btn full" style="margin-top:8px" data-act="comimanual">+ Adicionar</button>
+    <button class="btn pri full" style="margin-top:8px" data-act="fechar">Feito</button></div></div>`;
+  const w = document.createElement('div'); w.id = 'sheetwrap'; w.innerHTML = h; document.body.appendChild(w);
+}
+function juntarComi(item) {
+  const { data, ref } = UI.comi, d = S.dias[data] = S.dias[data] || {};
+  (d.comi = d.comi || []).push(Object.assign({ r: ref }, item));
+  save(); render();
+  const ok = $('#comiok'); if (ok) ok.innerHTML = `✓ Adicionado: <b>${esc(item.n)}</b> (${fmt(item.k * item.q)} kcal)`;
+}
+function cartaoComi(data, m) {
+  const L = (S.dias[data] || {}).comi || [];
+  const tk = L.reduce((s, x) => s + x.k * x.q, 0), tp = L.reduce((s, x) => s + x.p * x.q, 0);
+  const resta = m.k - tk, pct = (a, b) => clamp(a / b * 100, 0, 100);
+  let h = `<div class="card"><h2>🍽️ O que comi</h2><div class="muted">Sem ementa à ${DIAS_NOME[parse(data).getDay()].toLowerCase()}: regista o que comes e eu faço as contas.</div>
+    <div class="grid2" style="margin-top:8px">
+      <div class="stat"><b>${fmt(tk)}</b><span>de ${fmt(m.k)} kcal</span><div class="bar"><i style="width:${pct(tk, m.k)}%;${tk > m.k ? 'background:var(--bad)' : ''}"></i></div></div>
+      <div class="stat"><b>${fmt(tp)} g</b><span>de ${m.p} g proteína</span><div class="bar"><i style="width:${pct(tp, m.p)}%"></i></div></div></div>
+    <div class="${resta >= 0 ? 'note green' : 'note'}">${resta >= 0 ? `Ainda tens cerca de <b>${fmt(resta)} kcal</b> para hoje.` : `Passaste a meta em <b>${fmt(-resta)} kcal</b>. Sem stress: amanhã volta ao plano.`}</div>`;
+  for (const [k, nome] of REFS) {
+    const it = L.map((x, i) => [x, i]).filter(([x]) => x.r === k);
+    const sk = it.reduce((s, [x]) => s + x.k * x.q, 0);
+    h += `<div class="meal"><div class="row between"><span class="slot">${nome}${sk ? ` · ${fmt(sk)} kcal` : ''}</span><button class="btn sm" data-act="comiadd" data-d="${data}" data-v="${k}">+ Adicionar</button></div>`;
+    h += it.map(([x, i]) => `<div class="row between small" style="padding:3px 0"><span>${x.q !== 1 ? `${x.q === 0.5 ? '½' : x.q === 1.5 ? '1½' : fmt(x.q, x.q % 1 ? 1 : 0)} × ` : ''}${esc(x.n)}</span><span class="row" style="gap:2px"><span class="muted">${fmt(x.k * x.q)} kcal</span><button class="icon" data-act="comidel" data-d="${data}" data-i="${i}">✕</button></span></div>`).join('');
+    h += `</div>`;
+  }
+  h += `<details style="margin-top:6px"><summary class="small" style="color:var(--acc);font-weight:600">Dicas para um dia livre</summary><ul class="ing"><li>Metade do prato com legumes ou salada</li><li>Um quarto com proteína (carne, peixe, ovos)</li><li>Um quarto com arroz, massa ou batata</li><li>Água em vez de refrigerantes; álcool com moderação</li></ul></details>
+    <p class="muted">Podes mudar os dias com ementa no Perfil.</p></div>`;
+  return h;
+}
+
 function itemHtml(o, data) {
   if (o.item.livre) return `<div class="meal"><span class="slot">${o.label}</span><div class="name">♻️ O que sobrou de domingo</div>
     <div class="muted">Aponta para cerca de <b>${fmt(o.kLivre)} kcal</b>: metade do prato com legumes, um quarto com proteína e um quarto com arroz, massa ou batata.</div></div>`;
@@ -786,10 +850,7 @@ function vHoje() {
   h += `</div>`;
 
   if (!temEmenta(data)) {
-    h += `<div class="card"><h2>🍽️ Sem ementa à ${DIAS_NOME[parse(data).getDay()].toLowerCase()}</h2>
-      <p class="small">Hoje comes o que quiseres. Se quiseres manter o plano, aponta para cerca de <b>${fmt(m.k)} kcal</b> e <b>${m.p} g de proteína</b>.</p>
-      <ul class="ing"><li>Metade do prato com legumes ou salada</li><li>Um quarto com proteína (carne, peixe, ovos)</li><li>Um quarto com arroz, massa ou batata</li><li>Água em vez de refrigerantes; se beberes álcool, com moderação</li></ul>
-      <p class="muted">Podes mudar os dias com ementa no Perfil.</p></div>`;
+    h += cartaoComi(data, m);
   } else {
   // Metas
   const pct = (a, b) => clamp(a / b * 100, 0, 100);
@@ -1034,6 +1095,14 @@ document.addEventListener('click', e => {
     case 'marcar': marcar(b.dataset.d, v); break;
     case 'trocar': abrirPratos(b.dataset.d, b.dataset.s); return;
     case 'receita': abrirReceita(b.dataset.d, b.dataset.s); return;
+    case 'comiadd': abrirComi(b.dataset.d, v); return;
+    case 'comisel': { const c = catalogo()[+b.dataset.i]; juntarComi({ n: c.n, k: c.k, p: c.p, q: +b.dataset.q }); return; }
+    case 'comimanual': {
+      const n = ($('#cmn').value || '').trim(), k = parseFloat(($('#cmk').value || '').replace(',', '.')), p = parseFloat(($('#cmp').value || '0').replace(',', '.')) || 0;
+      if (!n || !(k >= 0 && k < 5000)) { toast('Escreve o nome e as calorias'); return; }
+      juntarComi({ n, k: Math.round(k), p: Math.round(p), q: 1 }); $('#cmn').value = ''; $('#cmk').value = ''; $('#cmp').value = ''; return;
+    }
+    case 'comidel': { const l = (S.dias[b.dataset.d] || {}).comi; if (l) { l.splice(+b.dataset.i, 1); save(); } break; }
     case 'diaementa': {
       const d = new Set(Array.isArray(S.perfil.diasEmenta) ? S.perfil.diasEmenta : [0, 1, 2, 3, 4, 5, 6]), i = +v;
       d.has(i) ? d.delete(i) : d.add(i); S.perfil.diasEmenta = [...d].sort(); save(); break;
@@ -1135,6 +1204,7 @@ document.addEventListener('change', e => {
 
 document.addEventListener('input', e => {
   const el = e.target;
+  if (el.id === 'comiq') { $('#comires').innerHTML = resultadosComi(el.value); return; }
   if (el.dataset && el.dataset.act === 'wz') { UI.wd[el.dataset.k] = el.dataset.k === 'nome' ? el.value : el.value.replace(',', '.'); return; }
   if (!el.dataset || el.dataset.act !== 'set') return;
   const t = sessaoTreino();
