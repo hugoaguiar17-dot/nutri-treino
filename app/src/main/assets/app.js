@@ -190,7 +190,7 @@ function abrirPratos(data, slot) {
 }
 function aplicarPrato(data, slot, id, modo) {
   const wk = segunda(data), dia = semana(wk).d[idxSemana(data)], antigo = dia[slot];
-  dia[slot] = id;
+  dia[slot] = id; if (dia.fora) delete dia.fora[slot];
   if (modo === 'sempre') {
     S.naoGosto = S.naoGosto || [];
     if (!S.naoGosto.includes(antigo)) S.naoGosto.push(antigo);
@@ -519,18 +519,18 @@ function jantarParaAmanha(data) { return temEmenta(data) && temEmenta(addDias(da
 // ---------- Lista de compras ----------
 function compras(wk) {
   const sem = semana(wk), F = dosesFamilia(), tot = {};
-  const add = (ing, f) => { for (const [k, g] of Object.entries(ing)) tot[k] = (tot[k] || 0) + g * f; };
+  const add = (ing, f, fora = []) => { for (const [k, g] of Object.entries(ing)) if (!fora.includes(k)) tot[k] = (tot[k] || 0) + g * f; };
   for (let i = 0; i < 7; i++) {
     const data = addDias(wk, i);
     if (!temEmenta(data)) continue;
     const r = perfilCompleto() ? refeicoesDia(data) : null;
     const dH = r ? r.dose : 1.1;
     const pl = sem.d[i];
-    if (!almocoSobras(data)) add(porId(pl.almoco).ing, dH + F); // as sobras já foram compradas no dia em que se cozinhou
+    if (!almocoSobras(data)) add(porId(pl.almoco).ing, dH + F, foraDaLista(data, 'almoco')); // as sobras já foram compradas no dia em que se cozinhou
     let fJ = dH + F;
     if (jantarParaAmanha(data)) fJ += (perfilCompleto() ? refeicoesDia(addDias(data, 1)).dose : 1.1) + F;
-    add(porId(pl.jantar).ing, fJ);
-    if (S.perfil.sopa) add(SOPA.ing, dH + F);
+    add(porId(pl.jantar).ing, fJ, foraDaLista(data, 'jantar'));
+    if (S.perfil.sopa) add(SOPA.ing, dH + F, foraDaLista(data, 'sopa'));
     if (r) for (const o of r.ordem) if (o.item && !o.main) add(o.item.ing, 1);
   }
   const sec = {};
@@ -690,6 +690,12 @@ function qtd(k, g) {
   if (g >= 1000) return `${fmt(Math.round(g / 50) * 50 / 1000, 2)} ${i.ml ? 'L' : 'kg'}`;
   return `${Math.max(5, Math.round(g / 5) * 5)} ${i.ml ? 'ml' : 'g'}`;
 }
+// Ingredientes que não vão para a lista de compras (por dia e refeição)
+function foraDaLista(data, slot) { const d = planoDia(data); return (d.fora && d.fora[slot]) || []; }
+function setFora(data, slot, k, fora) {
+  const d = planoDia(data); d.fora = d.fora || {};
+  const l = new Set(d.fora[slot] || []); fora ? l.add(k) : l.delete(k); d.fora[slot] = [...l]; save();
+}
 function abrirReceita(data, slot) {
   fecharTrocas();
   const F = dosesFamilia();
@@ -715,12 +721,18 @@ function abrirReceita(data, slot) {
   }
   const n1 = nutri(item.ing);
   const tempo = passos ? passos.t : null;
-  const ings = Object.entries(item.ing).map(([k, g]) => `<li><span>${esc(ING[k].n)}</span><b>${qtd(k, g * doses)}</b></li>`).join('');
+  const sobrasR = slot === 'almoco' && almocoSobras(data), comLista = !sobrasR && temEmenta(data);
+  const fora = comLista ? foraDaLista(data, slot) : [];
+  const ings = Object.entries(item.ing).map(([k, g]) => comLista
+    ? `<li><label class="ingl"><input type="checkbox" data-act="ingchk" data-d="${data}" data-s="${slot}" data-k="${k}" ${fora.includes(k) ? '' : 'checked'}><span>${esc(ING[k].n)}</span></label><b>${qtd(k, g * doses)}</b></li>`
+    : `<li><span>${esc(ING[k].n)}</span><b>${qtd(k, g * doses)}</b></li>`).join('');
   const lista = passos ? passos.p : (item.prep ? [item.prep] : []);
   const h = `<div class="sheet" data-act="fechar"><div class="sheetc receita"><div class="row between" style="align-items:flex-start"><h2 style="margin:0">${esc(item.n)}</h2><button class="icon" data-act="fechar">✕</button></div>
     <div class="row wrap" style="margin:8px 0">${tempo ? `<span class="pill grey">⏱ ${tempo} min</span>` : ''}<span class="pill">🍲 ${linha}</span></div>
     ${aviso ? `<div class="note">${aviso}</div>` : ''}
-    <h3>Ingredientes</h3><ul class="ingr">${ings}<li class="muted"><span>Sal, pimenta, ervas e especiarias</span><b>q.b.</b></li></ul>
+    <div class="row between"><h3>Ingredientes</h3>${comLista ? `<span class="row" style="gap:4px"><button class="btn sm" data-act="ingtodos" data-d="${data}" data-s="${slot}" data-v="1">Todos</button><button class="btn sm" data-act="ingtodos" data-d="${data}" data-s="${slot}" data-v="0">Nenhum</button></span>` : ''}</div>
+    ${comLista ? '<div class="muted" style="margin-bottom:4px">🛒 Só os ingredientes marcados vão para a lista de compras. Desmarca o que já tens em casa.</div>' : ''}
+    <ul class="ingr">${ings}<li class="muted"><span>Sal, pimenta, ervas e especiarias</span><b>q.b.</b></li></ul>
     <h3>Preparação</h3><ol class="passos">${lista.map(p => `<li>${esc(p)}</li>`).join('')}</ol>
     <div class="muted" style="margin-top:10px">Por dose de adulto: ${fmt(n1.k)} kcal · ${fmt(n1.p)} g proteína · ${fmt(n1.c)} g hidratos · ${fmt(n1.f)} g gordura${R && slot !== 'sopa' ? `. A tua porção hoje: ${fmt(R.dose, 2)} doses.` : ''}</div>
     <button class="btn pri full" style="margin-top:12px" data-act="fechar">Fechar</button></div></div>`;
@@ -1095,6 +1107,12 @@ document.addEventListener('click', e => {
     case 'marcar': marcar(b.dataset.d, v); break;
     case 'trocar': abrirPratos(b.dataset.d, b.dataset.s); return;
     case 'receita': abrirReceita(b.dataset.d, b.dataset.s); return;
+    case 'ingtodos': {
+      const it = b.dataset.s === 'sopa' ? SOPA : porId(b.dataset.s === 'almoco' ? almocoId(b.dataset.d) : planoDia(b.dataset.d)[b.dataset.s]);
+      Object.keys(it.ing).forEach(k => setFora(b.dataset.d, b.dataset.s, k, v === '0'));
+      document.querySelectorAll('#sheetwrap [data-act=ingchk]').forEach(c => c.checked = v === '1');
+      toast(v === '1' ? 'Tudo na lista de compras' : 'Nada desta receita na lista'); return;
+    }
     case 'comiadd': abrirComi(b.dataset.d, v); return;
     case 'comisel': { const c = catalogo()[+b.dataset.i]; juntarComi({ n: c.n, k: c.k, p: c.p, q: +b.dataset.q }); return; }
     case 'comimanual': {
@@ -1188,6 +1206,7 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => {
   const el = e.target, a = el.dataset && el.dataset.act; if (!a) return;
   if (a === 'pf') { S.perfil[el.dataset.k] = el.value.replace(',', '.'); save(); render(); }
+  else if (a === 'ingchk') { setFora(el.dataset.d, el.dataset.s, el.dataset.k, !el.checked); }
   else if (a === 'wzsempeq') { UI.wd.semPeq = el.checked; render(); }
   else if (a === 'peqsem') { S.perfil.peqItens = el.checked ? {} : { cafe: 1 }; save(); UI.peqScroll = 0; abrirPeqEditor(); render(); }
   else if (a === 'pfchk') { S.perfil[el.dataset.k] = el.checked; save(); render(); }
